@@ -1,0 +1,94 @@
+import express from 'express';
+import mongoose from 'mongoose';
+import cors from 'cors';
+import dotenv from 'dotenv';
+import { fileURLToPath } from 'url';
+import { dirname, join } from 'path';
+import { existsSync } from 'fs';
+
+// Get current directory for ES modules
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+// Load environment variables FIRST before importing routes
+// Explicitly specify the path to .env file
+const envPath = join(__dirname, '.env');
+const result = dotenv.config({ path: envPath });
+
+// Debug: Check if .env file was loaded
+if (result.error) {
+  console.error('❌ Error loading .env file:', result.error.message);
+  console.log('💡 Make sure server/.env file exists in:', __dirname);
+} else if (!existsSync(envPath)) {
+  console.warn('⚠️  .env file not found at:', envPath);
+  console.log('💡 Creating .env from env.example...');
+} else {
+  console.log('✅ .env file loaded successfully');
+}
+
+// Debug: Check if Stripe key is loaded (only in development)
+// Note: Routes use lazy initialization, so they'll check the key when first used
+if (process.env.NODE_ENV !== 'production') {
+  const stripeKey = process.env.STRIPE_SECRET_KEY;
+  if (stripeKey) {
+    const trimmedKey = stripeKey.trim();
+    const isValid = trimmedKey.startsWith('sk_test_') || trimmedKey.startsWith('sk_live_');
+    if (isValid) {
+      console.log('✅ STRIPE_SECRET_KEY loaded:', trimmedKey.substring(0, 20) + '...');
+      console.log('   Key length:', trimmedKey.length, 'characters');
+    } else {
+      console.warn('⚠️  STRIPE_SECRET_KEY found but format is invalid');
+      console.log('   Key should start with sk_test_ or sk_live_');
+    }
+  } else {
+    console.log('❌ STRIPE_SECRET_KEY not found in environment variables');
+    console.log('💡 Make sure server/.env file exists and contains STRIPE_SECRET_KEY');
+  }
+}
+
+import productRoutes from './routes/productRoutes.js';
+import checkoutRoutes from './routes/checkoutRoutes.js';
+import licenseRoutes from './routes/licenseRoutes.js';
+import webhookRoutes from './routes/webhookRoutes.js';
+
+const app = express();
+const PORT = process.env.PORT || 5000;
+
+// Middleware
+app.use(cors({
+  origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+  credentials: true
+}));
+
+// Stripe webhook needs raw body, so we handle it before express.json()
+app.use('/api/webhook', express.raw({ type: 'application/json' }));
+
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// Routes
+app.use('/api/products', productRoutes);
+app.use('/api', checkoutRoutes);
+app.use('/api/license', licenseRoutes);
+app.use('/api/webhook', webhookRoutes);
+
+// Health check
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'OK', message: 'License Pal API is running' });
+});
+
+// MongoDB Connection
+mongoose.connect(process.env.MONGO_URI || 'mongodb+srv://abubakar1176t_db_user:2BBb55d8u0Q7Mxjt@licensepal.ilmtlly.mongodb.net/licensepal')
+  .then(() => {
+    console.log('✅ MongoDB connected successfully');
+    app.listen(PORT, () => {
+      console.log(`🚀 Server running on port ${PORT}`);
+    });
+  })
+  .catch((error) => {
+    console.error('❌ MongoDB connection error:', error);
+    process.exit(1);
+  });
+
+export default app;
+

@@ -1,0 +1,143 @@
+import express from 'express';
+import Stripe from 'stripe';
+import Order from '../models/Order.js';
+
+const router = express.Router();
+
+// Lazy initialization function for Stripe
+let stripeInstance = null;
+let stripeInitialized = false;
+
+const getStripe = () => {
+  if (stripeInitialized) {
+    return stripeInstance;
+  }
+
+  // Initialize Stripe with validation (lazy - called when needed)
+  const stripeSecretKey = process.env.STRIPE_SECRET_KEY ? process.env.STRIPE_SECRET_KEY.trim() : null;
+  const isStripeConfigured = stripeSecretKey && 
+    stripeSecretKey !== 'sk_test_your_stripe_secret_key' && 
+    stripeSecretKey !== '' &&
+    stripeSecretKey.length > 0 &&
+    (stripeSecretKey.startsWith('sk_test_') || stripeSecretKey.startsWith('sk_live_'));
+
+  if (!isStripeConfigured) {
+    console.warn('⚠️  Stripe secret key not configured. Checkout will fail.');
+    if (process.env.NODE_ENV !== 'production') {
+      console.log('💡 Debug - STRIPE_SECRET_KEY value:', stripeSecretKey ? `"${stripeSecretKey.substring(0, 20)}..."` : 'undefined');
+    }
+    stripeInstance = null;
+  } else {
+    stripeInstance = new Stripe(stripeSecretKey);
+  }
+
+  stripeInitialized = true;
+  return stripeInstance;
+};
+
+// POST /api/create-checkout-session
+router.post('/create-checkout-session', async (req, res) => {
+  try {
+    // Get Stripe instance (lazy initialization)
+    const stripe = getStripe();
+    
+    // Check if Stripe is configured
+    if (!stripe) {
+      return res.status(500).json({
+        success: false,
+        message: 'Stripe is not configured. Please set STRIPE_SECRET_KEY in environment variables.'
+      });
+    }
+
+    const { items, userEmail } = req.body;
+
+    if (!items || items.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'No items in cart'
+      });
+    }
+
+    if (!userEmail || !userEmail.includes('@')) {
+      return res.status(400).json({
+        success: false,
+        message: 'Valid email address is required'
+      });
+    }
+
+    // Create line items for Stripe
+    const lineItems = items.map(item => {
+      if (!item.price || item.price <= 0) {
+        throw new Error(`Invalid price for item: ${item.name || item.id}`);
+      }
+      
+      return {
+        price_data: {
+          currency: 'usd',
+          product_data: {
+            name: `${item.name || item.id} License`,
+            description: item.description || item.accountLimit || `${item.name || item.id} cPanel License`
+          },
+          unit_amount: Math.round(item.price * 100) // Convert to cents
+        },
+        quantity: item.quantity || 1
+      };
+    });
+
+    // Create Stripe checkout session
+    const session = await stripe.checkout.sessions.create({
+      payment_method_types: ['card'],
+      line_items: lineItems,
+      mode: 'payment', // One-time payment for monthly license
+      customer_email: userEmail,
+      success_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/checkout`,
+      metadata: {
+        userEmail: userEmail,
+        items: JSON.stringify(items)
+      }
+    });
+
+    // Create order records
+    for (const item of items) {
+      await Order.create({
+        userEmail,
+        product: item.id,
+        amount: item.price * (item.quantity || 1),
+        paymentStatus: 'pending',
+        stripeSessionId: session.id
+      });
+    }
+
+    res.json({
+      success: true,
+      sessionId: session.id,
+      url: session.url
+    });
+  } catch (error) {
+    console.error('Stripe checkout error:', error);
+    console.error('Error details:', {
+      message: error.message,
+      type: error.type,
+      code: error.code,
+      stack: error.stack
+    });
+    
+    // Provide more specific error messages
+    let errorMessage = 'Error creating checkout session';
+    if (error.type === 'StripeInvalidRequestError') {
+      errorMessage = `Stripe error: ${error.message}`;
+    } else if (error.message) {
+      errorMessage = error.message;
+    }
+    
+    res.status(500).json({
+      success: false,
+      message: errorMessage,
+      error: process.env.NODE_ENV === 'development' ? error.message : undefined
+    });
+  }
+});
+
+export default router;
+

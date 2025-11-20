@@ -1,0 +1,97 @@
+import express from 'express';
+
+const router = express.Router();
+
+// Static product data
+const products = [
+  {
+    id: 'admin',
+    name: 'Admin',
+    price: 24.99,
+    accountLimit: 'Up to 5 Accounts',
+    description: 'Created for small to mid-level agencies and businesses, application developers, and web designers only needing a few accounts.',
+    availability: 'Available on Cloud/VPS Only',
+    features: {
+      included: [
+        'Unlimited websites',
+        'WP Toolkit',
+        'Website Builder',
+        'Website Monitoring',
+        'Email accounts',
+        'SSL certificates',
+        'Self-guided Migration'
+      ],
+      excluded: [
+        'Custom branding',
+        'Additional account'
+      ]
+    }
+  },
+  {
+    id: 'pro',
+    name: 'Pro',
+    price: 37.99,
+    accountLimit: 'Up to 30 Accounts',
+    description: 'Optimal for mid-level businesses and large, growing agencies. Centralized server management for your expanding web presence.',
+    availability: 'Available on Cloud/VPS Only',
+    features: {
+      included: [
+        'Unlimited websites',
+        'WP Toolkit',
+        'Website Builder',
+        'Website Monitoring',
+        'Email accounts',
+        'SSL certificates',
+        'Self-guided Migration'
+      ],
+      excluded: [
+        'Custom branding',
+        'Additional account'
+      ]
+    }
+  }
+];
+
+// GET /api/products
+router.get('/', (req, res) => {
+  try {
+    res.json({
+      success: true,
+      products
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching products',
+      error: error.message
+    });
+  }
+});
+
+// GET /api/products/:id
+router.get('/:id', (req, res) => {
+  try {
+    const product = products.find(p => p.id === req.params.id);
+    
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        message: 'Product not found'
+      });
+    }
+    
+    res.json({
+      success: true,
+      product
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching product',
+      error: error.message
+    });
+  }
+});
+
+export default router;
+
