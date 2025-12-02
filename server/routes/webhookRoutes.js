@@ -91,9 +91,17 @@ router.post('/', async (req, res) => {
         order.stripePaymentIntentId = session.payment_intent;
         await order.save();
 
+        // Get IP address from order or session metadata
+        const ipAddress = order.ipAddress || session.metadata?.ipAddress;
+        
+        if (!ipAddress) {
+          console.error(`❌ No IP address found for order ${order._id}. Cannot generate license.`);
+          continue;
+        }
+
         // Generate license
-        console.log(`Generating license for order ${order._id}, product: ${order.product}`);
-        const licenseResult = await generateLicense(order.product, order._id);
+        console.log(`Generating license for order ${order._id}, product: ${order.product}, IP: ${ipAddress}`);
+        const licenseResult = await generateLicense(order.product, order._id, ipAddress);
 
         if (licenseResult.success) {
           // Update order with license key
@@ -105,7 +113,8 @@ router.post('/', async (req, res) => {
             order.userEmail,
             licenseResult.licenseKey,
             order.product,
-            order.amount
+            order.amount,
+            ipAddress
           );
 
           console.log(`✅ License generated and email sent for order ${order._id}`);

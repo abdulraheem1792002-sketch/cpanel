@@ -27,12 +27,12 @@ const Navbar = () => {
               <img 
                 src={logo} 
                 alt="License Pal" 
-                className="h-7 sm:h-10 md:h-12 max-w-[140px] sm:max-w-[180px] md:max-w-none object-contain"
+                className="h-7 sm:h-10 md:h-12 max-w-[140px] sm:max-w-[180px] md:max-w-none object-contain rounded-[20px]"
               />
             </Link>
           </div>
           
-          {/* Desktop menu */}
+          {/* Desktop menu */}                                    
           <div className="hidden md:flex items-center space-x-8">
             <Link
               to="/"

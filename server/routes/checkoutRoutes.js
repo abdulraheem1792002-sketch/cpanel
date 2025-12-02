@@ -49,7 +49,7 @@ router.post('/create-checkout-session', async (req, res) => {
       });
     }
 
-    const { items, userEmail } = req.body;
+    const { items, userEmail, ipAddress } = req.body;
 
     if (!items || items.length === 0) {
       return res.status(400).json({
@@ -62,6 +62,22 @@ router.post('/create-checkout-session', async (req, res) => {
       return res.status(400).json({
         success: false,
         message: 'Valid email address is required'
+      });
+    }
+
+    // Validate IP address format (IPv4)
+    const ipRegex = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
+    if (!ipAddress || !ipAddress.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Server IP address is required'
+      });
+    }
+
+    if (!ipRegex.test(ipAddress.trim())) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter a valid IPv4 address (e.g., 192.168.1.1)'
       });
     }
 
@@ -94,6 +110,7 @@ router.post('/create-checkout-session', async (req, res) => {
       cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/checkout`,
       metadata: {
         userEmail: userEmail,
+        ipAddress: ipAddress.trim(),
         items: JSON.stringify(items)
       }
     });
@@ -105,7 +122,8 @@ router.post('/create-checkout-session', async (req, res) => {
         product: item.id,
         amount: item.price * (item.quantity || 1),
         paymentStatus: 'pending',
-        stripeSessionId: session.id
+        stripeSessionId: session.id,
+        ipAddress: ipAddress.trim()
       });
     }
 

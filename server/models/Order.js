@@ -32,6 +32,11 @@ const orderSchema = new mongoose.Schema({
     type: String,
     default: null
   },
+  ipAddress: {
+    type: String,
+    required: true,
+    trim: true
+  },
   date: {
     type: Date,
     default: Date.now

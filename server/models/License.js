@@ -23,7 +23,8 @@ const licenseSchema = new mongoose.Schema({
   },
   ipAddress: {
     type: String,
-    default: 'auto'
+    required: true,
+    trim: true
   },
   createdAt: {
     type: Date,

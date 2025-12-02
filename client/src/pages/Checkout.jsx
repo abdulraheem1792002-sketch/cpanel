@@ -7,6 +7,7 @@ const Checkout = () => {
   const navigate = useNavigate()
   const { cart, getTotalPrice } = useCart()
   const [email, setEmail] = useState('')
+  const [ipAddress, setIpAddress] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -15,6 +16,12 @@ const Checkout = () => {
       navigate('/pricing')
     }
   }, [cart, navigate])
+
+  // Validate IP address format (IPv4)
+  const validateIP = (ip) => {
+    const ipRegex = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/
+    return ipRegex.test(ip)
+  }
 
   const handleCheckout = async (e) => {
     e.preventDefault()
@@ -27,10 +34,23 @@ const Checkout = () => {
       return
     }
 
+    if (!ipAddress) {
+      setError('Please enter your server IP address')
+      setLoading(false)
+      return
+    }
+
+    if (!validateIP(ipAddress)) {
+      setError('Please enter a valid IPv4 address (e.g., 192.168.1.1)')
+      setLoading(false)
+      return
+    }
+
     try {
       const response = await axios.post('/api/create-checkout-session', {
         items: cart,
-        userEmail: email
+        userEmail: email,
+        ipAddress: ipAddress.trim()
       })
 
       if (response.data.success && response.data.url) {
@@ -93,6 +113,25 @@ const Checkout = () => {
           />
           <p className="text-sm text-gray-500 mt-1">
             Your license key will be sent to this email address
+          </p>
+        </div>
+
+        <div className="mb-4">
+          <label htmlFor="ipAddress" className="block text-sm font-medium text-gray-700 mb-2">
+            Server IP Address <span className="text-red-500">*</span>
+          </label>
+          <input
+            type="text"
+            id="ipAddress"
+            value={ipAddress}
+            onChange={(e) => setIpAddress(e.target.value)}
+            required
+            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+            placeholder="192.168.1.1"
+            pattern="^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$"
+          />
+          <p className="text-sm text-gray-500 mt-1">
+            Enter the public IPv4 address of the server where cPanel will be installed. This is required for license activation.
           </p>
         </div>
 

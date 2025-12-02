@@ -445,7 +445,7 @@ const Home = () => {
                   <div className="flex-shrink-0">
                     <svg
                       className={`w-5 h-5 sm:w-6 sm:h-6 text-primary transition-transform duration-300 ${
-                        openFaq === index ? 'rotate-180' : ''
+                        openFaq === index ? 'rotate-180' : '' 
                       }`}
                       fill="none"
                       stroke="currentColor"

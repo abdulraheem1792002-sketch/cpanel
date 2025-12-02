@@ -23,8 +23,13 @@ const createTransporter = () => {
 
 /**
  * Send license confirmation email
+ * @param {string} userEmail - User's email address
+ * @param {string} licenseKey - Generated license key
+ * @param {string} product - Product type ('admin' or 'pro')
+ * @param {number} amount - Amount paid
+ * @param {string} ipAddress - IP address the license is bound to
  */
-export const sendLicenseEmail = async (userEmail, licenseKey, product, amount) => {
+export const sendLicenseEmail = async (userEmail, licenseKey, product, amount, ipAddress) => {
   const transporter = createTransporter();
 
   const productName = product === 'admin' ? 'Admin' : 'Pro';
@@ -62,8 +67,13 @@ export const sendLicenseEmail = async (userEmail, licenseKey, product, amount) =
             
             <p><strong>Product:</strong> ${productName} License</p>
             <p><strong>Amount Paid:</strong> $${amount.toFixed(2)}</p>
+            <p><strong>Bound IP Address:</strong> ${ipAddress || 'Not specified'}</p>
             
-            <p>Please save this license key in a secure location. You can use it to activate your cPanel license.</p>
+            <div style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 12px; margin: 20px 0; border-radius: 4px;">
+              <p style="margin: 0;"><strong>⚠️ Important:</strong> This license is bound to the IP address <strong>${ipAddress || 'N/A'}</strong>. It can only be used on the server with this IP address.</p>
+            </div>
+            
+            <p>Please save this license key in a secure location. You can use it to activate your cPanel license on the server with IP address ${ipAddress || 'specified during checkout'}.</p>
             
             <p>If you have any questions, please contact our support team.</p>
             
@@ -83,6 +93,9 @@ export const sendLicenseEmail = async (userEmail, licenseKey, product, amount) =
       License Key: ${licenseKey}
       Product: ${productName} License
       Amount Paid: $${amount.toFixed(2)}
+      Bound IP Address: ${ipAddress || 'Not specified'}
+      
+      IMPORTANT: This license is bound to IP address ${ipAddress || 'N/A'}. It can only be used on the server with this IP address.
       
       Please save this license key in a secure location.
       
