@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import axios from 'axios'
+import api from '../config/api'
 import ProductCard from '../components/ProductCard'
 
 const Pricing = () => {
@@ -9,7 +9,7 @@ const Pricing = () => {
   useEffect(() => {
     const fetchProducts = async () => {
       try {
-        const response = await axios.get('/api/products')
+        const response = await api.get('/api/products')
         if (response.data.success) {
           setProducts(response.data.products)
         }

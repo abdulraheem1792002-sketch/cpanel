@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useCart } from '../context/CartContext'
-import axios from 'axios'
+import api from '../config/api'
 
 const Checkout = () => {
   const navigate = useNavigate()
@@ -47,7 +47,7 @@ const Checkout = () => {
     }
 
     try {
-      const response = await axios.post('/api/create-checkout-session', {
+      const response = await api.post('/api/create-checkout-session', {
         items: cart,
         userEmail: email,
         ipAddress: ipAddress.trim()
