@@ -7,6 +7,7 @@ const Dashboard = () => {
   const { user, token } = useAuth()
   const [licenses, setLicenses] = useState([])
   const [subscriptions, setSubscriptions] = useState([])
+  const [orders, setOrders] = useState([])
   const [stats, setStats] = useState(null)
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState('licenses')
@@ -23,9 +24,10 @@ const Dashboard = () => {
         'Authorization': `Bearer ${token}`
       }
 
-      const [licensesRes, subscriptionsRes, statsRes] = await Promise.all([
+      const [licensesRes, subscriptionsRes, ordersRes, statsRes] = await Promise.all([
         fetch(`${API_URL}/api/dashboard/licenses`, { headers }),
         fetch(`${API_URL}/api/dashboard/subscriptions`, { headers }),
+        fetch(`${API_URL}/api/dashboard/orders`, { headers }),
         fetch(`${API_URL}/api/dashboard/stats`, { headers })
       ])
 
@@ -40,6 +42,13 @@ const Dashboard = () => {
         const data = await subscriptionsRes.json()
         if (data.success) {
           setSubscriptions(data.subscriptions)
+        }
+      }
+
+      if (ordersRes.ok) {
+        const data = await ordersRes.json()
+        if (data.success) {
+          setOrders(data.orders)
         }
       }
 
@@ -116,6 +125,16 @@ const Dashboard = () => {
                 }`}
               >
                 Subscriptions
+              </button>
+              <button
+                onClick={() => setActiveTab('orders')}
+                className={`py-4 px-6 text-sm font-medium border-b-2 ${
+                  activeTab === 'orders'
+                    ? 'border-primary text-primary'
+                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                }`}
+              >
+                Orders
               </button>
             </nav>
           </div>
@@ -227,6 +246,66 @@ const Dashboard = () => {
                                 <p className="text-sm mt-2">
                                   <span className="font-medium">License Key:</span>{' '}
                                   <span className="font-mono text-xs">{sub.licenseKey}</span>
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'orders' && (
+              <div>
+                <h2 className="text-xl font-semibold mb-4">My Orders</h2>
+                {orders.length === 0 ? (
+                  <p className="text-gray-500">No orders found.</p>
+                ) : (
+                  <div className="space-y-4">
+                    {orders.map((order) => (
+                      <div key={order.id} className="border border-gray-200 rounded-lg p-4">
+                        <div className="flex justify-between items-start">
+                          <div className="flex-1">
+                            <h3 className="font-semibold text-lg">
+                              {order.product === 'admin' ? 'Admin' : 'Pro'} License
+                            </h3>
+                            <div className="mt-2 space-y-1">
+                              <p className="text-sm">
+                                <span className="font-medium">Amount:</span> ${order.amount.toFixed(2)}
+                              </p>
+                              <p className="text-sm">
+                                <span className="font-medium">Payment Status:</span>{' '}
+                                <span
+                                  className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
+                                    order.paymentStatus === 'completed'
+                                      ? 'bg-green-100 text-green-800'
+                                      : order.paymentStatus === 'pending'
+                                      ? 'bg-yellow-100 text-yellow-800'
+                                      : 'bg-red-100 text-red-800'
+                                  }`}
+                                >
+                                  {order.paymentStatus}
+                                </span>
+                              </p>
+                              <p className="text-sm">
+                                <span className="font-medium">IP Address:</span> {order.ipAddress}
+                              </p>
+                              <p className="text-sm">
+                                <span className="font-medium">Date:</span>{' '}
+                                {new Date(order.createdAt).toLocaleDateString()}
+                              </p>
+                              {order.licenseKey && (
+                                <p className="text-sm mt-2">
+                                  <span className="font-medium">License Key:</span>{' '}
+                                  <span className="font-mono text-xs">{order.licenseKey}</span>
+                                </p>
+                              )}
+                              {order.emailSent && (
+                                <p className="text-sm text-green-600 mt-1">
+                                  ✓ Confirmation email sent
                                 </p>
                               )}
                             </div>

@@ -65,6 +65,9 @@ router.post('/create-checkout-session', async (req, res) => {
       });
     }
 
+    // Normalize email to lowercase for consistency
+    const normalizedEmail = userEmail.toLowerCase().trim();
+
     // Validate IP address format (IPv4)
     const ipRegex = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
     if (!ipAddress || !ipAddress.trim()) {
@@ -108,11 +111,11 @@ router.post('/create-checkout-session', async (req, res) => {
     const sessionConfig = {
       payment_method_types: ['card'],
       line_items: lineItems,
-      customer_email: userEmail,
+      customer_email: normalizedEmail,
       success_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/checkout`,
       metadata: {
-        userEmail: userEmail,
+        userEmail: normalizedEmail,
         ipAddress: ipAddress.trim(),
         items: JSON.stringify(items),
         paymentMethod: paymentPref,
@@ -125,7 +128,7 @@ router.post('/create-checkout-session', async (req, res) => {
       sessionConfig.mode = 'subscription';
       sessionConfig.subscription_data = {
         metadata: {
-          userEmail: userEmail,
+          userEmail: normalizedEmail,
           ipAddress: ipAddress.trim(),
           items: JSON.stringify(items)
         }
@@ -155,7 +158,7 @@ router.post('/create-checkout-session', async (req, res) => {
     // Create order records
     for (const item of items) {
       await Order.create({
-        userEmail,
+        userEmail: normalizedEmail,
         product: item.id,
         amount: item.price * (item.quantity || 1),
         paymentStatus: 'pending',

@@ -202,9 +202,12 @@ const handleSubscriptionCreated = async (session, paymentMethod, ipAddress) => {
     const billingDate = new Date(dueDate);
     billingDate.setDate(billingDate.getDate() - 7);
 
+    // Normalize email to lowercase for consistency
+    const userEmail = (customer.email || session.customer_email || '').toLowerCase().trim();
+    
     // Create subscription record
     const subscription = await Subscription.create({
-      userEmail: customer.email || session.customer_email,
+      userEmail: userEmail,
       product: item.id,
       amount: item.price,
       ipAddress: ipAddress || session.metadata?.ipAddress,

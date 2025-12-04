@@ -13,18 +13,18 @@ router.use(authenticate);
 // Get all licenses for the current user
 router.get('/licenses', async (req, res) => {
   try {
-    const userEmail = req.user.email;
+    const userEmail = req.user.email.toLowerCase().trim();
 
-    // Get all subscriptions with licenses
+    // Get all subscriptions with licenses (case-insensitive matching)
     const subscriptions = await Subscription.find({
-      userEmail: userEmail
+      userEmail: { $regex: new RegExp(`^${userEmail}$`, 'i') }
     })
       .populate('licenseId')
       .sort({ createdAt: -1 });
 
-    // Get standalone licenses (from one-time purchases)
+    // Get standalone licenses (from one-time purchases) - case-insensitive matching
     const orders = await Order.find({
-      userEmail: userEmail,
+      userEmail: { $regex: new RegExp(`^${userEmail}$`, 'i') },
       licenseKey: { $ne: null }
     }).sort({ createdAt: -1 });
 
@@ -80,10 +80,11 @@ router.get('/licenses', async (req, res) => {
 // Get all subscriptions for the current user
 router.get('/subscriptions', async (req, res) => {
   try {
-    const userEmail = req.user.email;
+    const userEmail = req.user.email.toLowerCase().trim();
 
+    // Use case-insensitive email matching to handle any legacy data
     const subscriptions = await Subscription.find({
-      userEmail: userEmail
+      userEmail: { $regex: new RegExp(`^${userEmail}$`, 'i') }
     })
       .populate('licenseId')
       .sort({ createdAt: -1 });
@@ -120,10 +121,11 @@ router.get('/subscriptions', async (req, res) => {
 // Get all orders for the current user
 router.get('/orders', async (req, res) => {
   try {
-    const userEmail = req.user.email;
+    const userEmail = req.user.email.toLowerCase().trim();
 
+    // Use case-insensitive email matching to handle any legacy data
     const orders = await Order.find({
-      userEmail: userEmail
+      userEmail: { $regex: new RegExp(`^${userEmail}$`, 'i') }
     }).sort({ createdAt: -1 });
 
     res.json({
@@ -153,12 +155,13 @@ router.get('/orders', async (req, res) => {
 // Get dashboard statistics
 router.get('/stats', async (req, res) => {
   try {
-    const userEmail = req.user.email;
+    const userEmail = req.user.email.toLowerCase().trim();
 
+    // Use case-insensitive email matching to handle any legacy data
     const [subscriptions, orders, activeLicenses] = await Promise.all([
-      Subscription.countDocuments({ userEmail, status: 'active' }),
-      Order.countDocuments({ userEmail }),
-      Subscription.countDocuments({ userEmail, status: 'active', licenseKey: { $ne: null } })
+      Subscription.countDocuments({ userEmail: { $regex: new RegExp(`^${userEmail}$`, 'i') }, status: 'active' }),
+      Order.countDocuments({ userEmail: { $regex: new RegExp(`^${userEmail}$`, 'i') } }),
+      Subscription.countDocuments({ userEmail: { $regex: new RegExp(`^${userEmail}$`, 'i') }, status: 'active', licenseKey: { $ne: null } })
     ]);
 
     res.json({
