@@ -79,6 +79,18 @@ const Navbar = () => {
             </Link>
             {isAuthenticated ? (
               <>
+                {user?.role === 'admin' && (
+                  <Link
+                    to="/admin/dashboard"
+                    className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                      location.pathname.startsWith('/admin')
+                        ? 'text-primary border-b-2 border-primary' 
+                        : 'text-gray-700 hover:text-primary'
+                    }`}
+                  >
+                    Admin
+                  </Link>
+                )}
                 <Link
                   to="/dashboard"
                   className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
@@ -203,6 +215,19 @@ const Navbar = () => {
               </Link>
               {isAuthenticated ? (
                 <>
+                  {user?.role === 'admin' && (
+                    <Link
+                      to="/admin/dashboard"
+                      onClick={closeMobileMenu}
+                      className={`block px-3 py-2 rounded-md text-base font-medium transition-colors ${
+                        location.pathname.startsWith('/admin')
+                          ? 'bg-primary text-white' 
+                          : 'text-gray-700 hover:bg-gray-100 hover:text-primary'
+                      }`}
+                    >
+                      Admin
+                    </Link>
+                  )}
                   <Link
                     to="/dashboard"
                     onClick={closeMobileMenu}

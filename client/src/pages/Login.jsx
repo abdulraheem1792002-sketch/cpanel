@@ -18,7 +18,13 @@ const Login = () => {
     const result = await login(email, password)
 
     if (result.success) {
-      navigate('/dashboard')
+      // Check user role and redirect accordingly
+      const user = JSON.parse(localStorage.getItem('user'))
+      if (user && user.role === 'admin') {
+        navigate('/admin/dashboard')
+      } else {
+        navigate('/dashboard')
+      }
     } else {
       setError(result.message || 'Login failed. Please try again.')
     }

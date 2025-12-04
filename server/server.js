@@ -53,6 +53,7 @@ import subscriptionRoutes from './routes/subscriptionRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import dashboardRoutes from './routes/dashboardRoutes.js';
 import webhookRoutes from './routes/webhookRoutes.js';
+import adminRoutes from './routes/adminRoutes.js';
 import cron from 'node-cron';
 import { checkRenewals, cancelExpiredSubscriptions } from './services/renewalService.js';
 
@@ -78,6 +79,7 @@ app.use('/api/license', licenseRoutes);
 app.use('/api/subscription', subscriptionRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/admin', adminRoutes);
 app.use('/api/webhook', webhookRoutes);
 
 // Health check

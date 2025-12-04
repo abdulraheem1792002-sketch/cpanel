@@ -6,6 +6,7 @@ import { loadStripe } from '@stripe/stripe-js'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import ProtectedRoute from './components/ProtectedRoute'
+import AdminProtectedRoute from './components/AdminProtectedRoute'
 import Home from './pages/Home'
 import About from './pages/About'
 import Contact from './pages/Contact'
@@ -16,6 +17,11 @@ import Success from './pages/Success'
 import Login from './pages/Login'
 import Signup from './pages/Signup'
 import Dashboard from './pages/Dashboard'
+import AdminDashboard from './pages/admin/AdminDashboard'
+import AdminUsers from './pages/admin/AdminUsers'
+import AdminOrders from './pages/admin/AdminOrders'
+import AdminLicenses from './pages/admin/AdminLicenses'
+import AdminSubscriptions from './pages/admin/AdminSubscriptions'
 
 const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || 'pk_test_your_publishable_key')
 
@@ -44,6 +50,47 @@ function App() {
                       <ProtectedRoute>
                         <Dashboard />
                       </ProtectedRoute>
+                    }
+                  />
+                  {/* Admin Routes */}
+                  <Route
+                    path="/admin/dashboard"
+                    element={
+                      <AdminProtectedRoute>
+                        <AdminDashboard />
+                      </AdminProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/admin/users"
+                    element={
+                      <AdminProtectedRoute>
+                        <AdminUsers />
+                      </AdminProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/admin/orders"
+                    element={
+                      <AdminProtectedRoute>
+                        <AdminOrders />
+                      </AdminProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/admin/licenses"
+                    element={
+                      <AdminProtectedRoute>
+                        <AdminLicenses />
+                      </AdminProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/admin/subscriptions"
+                    element={
+                      <AdminProtectedRoute>
+                        <AdminSubscriptions />
+                      </AdminProtectedRoute>
                     }
                   />
                 </Routes>
