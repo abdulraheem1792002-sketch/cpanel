@@ -1,11 +1,14 @@
 import { useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useCart } from '../context/CartContext'
+import { useAuth } from '../context/AuthContext'
 import logo from '../assets/logos/License pal.png'
 
 const Navbar = () => {
   const location = useLocation()
+  const navigate = useNavigate()
   const { getTotalItems } = useCart()
+  const { isAuthenticated, user, logout } = useAuth()
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
 
   const isActive = (path) => location.pathname === path
@@ -74,6 +77,36 @@ const Navbar = () => {
             >
               Contact
             </Link>
+            {isAuthenticated ? (
+              <>
+                <Link
+                  to="/dashboard"
+                  className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                    isActive('/dashboard') 
+                      ? 'text-primary border-b-2 border-primary' 
+                      : 'text-gray-700 hover:text-primary'
+                  }`}
+                >
+                  Dashboard
+                </Link>
+                <button
+                  onClick={() => {
+                    logout()
+                    navigate('/')
+                  }}
+                  className="px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:text-primary transition-colors"
+                >
+                  Logout
+                </button>
+              </>
+            ) : (
+              <Link
+                to="/login"
+                className="px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:text-primary transition-colors"
+              >
+                Login
+              </Link>
+            )}
             <Link
               to="/cart"
               className="relative px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:text-primary transition-colors"
@@ -168,6 +201,39 @@ const Navbar = () => {
               >
                 Contact
               </Link>
+              {isAuthenticated ? (
+                <>
+                  <Link
+                    to="/dashboard"
+                    onClick={closeMobileMenu}
+                    className={`block px-3 py-2 rounded-md text-base font-medium transition-colors ${
+                      isActive('/dashboard') 
+                        ? 'bg-primary text-white' 
+                        : 'text-gray-700 hover:bg-gray-100 hover:text-primary'
+                    }`}
+                  >
+                    Dashboard
+                  </Link>
+                  <button
+                    onClick={() => {
+                      logout()
+                      closeMobileMenu()
+                      navigate('/')
+                    }}
+                    className="block w-full text-left px-3 py-2 rounded-md text-base font-medium text-gray-700 hover:bg-gray-100 hover:text-primary transition-colors"
+                  >
+                    Logout
+                  </button>
+                </>
+              ) : (
+                <Link
+                  to="/login"
+                  onClick={closeMobileMenu}
+                  className="block px-3 py-2 rounded-md text-base font-medium text-gray-700 hover:bg-gray-100 hover:text-primary transition-colors"
+                >
+                  Login
+                </Link>
+              )}
             </div>
           </div>
         )}

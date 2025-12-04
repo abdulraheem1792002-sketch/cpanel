@@ -37,6 +37,18 @@ const orderSchema = new mongoose.Schema({
     required: true,
     trim: true
   },
+  emailSent: {
+    type: Boolean,
+    default: false
+  },
+  emailSentAt: {
+    type: Date,
+    default: null
+  },
+  emailError: {
+    type: String,
+    default: null
+  },
   date: {
     type: Date,
     default: Date.now

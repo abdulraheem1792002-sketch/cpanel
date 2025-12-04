@@ -49,7 +49,7 @@ router.post('/create-checkout-session', async (req, res) => {
       });
     }
 
-    const { items, userEmail, ipAddress } = req.body;
+    const { items, userEmail, ipAddress, paymentMethod, isSubscription } = req.body;
 
     if (!items || items.length === 0) {
       return res.status(400).json({
@@ -100,20 +100,57 @@ router.post('/create-checkout-session', async (req, res) => {
       };
     });
 
+    // Determine if this is a subscription or one-time payment
+    const isSub = isSubscription === true || isSubscription === 'true';
+    const paymentPref = paymentMethod || 'automatic'; // 'automatic' or 'manual'
+
     // Create Stripe checkout session
-    const session = await stripe.checkout.sessions.create({
+    const sessionConfig = {
       payment_method_types: ['card'],
       line_items: lineItems,
-      mode: 'payment', // One-time payment for monthly license
       customer_email: userEmail,
       success_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/checkout`,
       metadata: {
         userEmail: userEmail,
         ipAddress: ipAddress.trim(),
-        items: JSON.stringify(items)
+        items: JSON.stringify(items),
+        paymentMethod: paymentPref,
+        isSubscription: isSub.toString()
       }
-    });
+    };
+
+    if (isSub && paymentPref === 'automatic') {
+      // Create subscription with automatic renewal
+      sessionConfig.mode = 'subscription';
+      sessionConfig.subscription_data = {
+        metadata: {
+          userEmail: userEmail,
+          ipAddress: ipAddress.trim(),
+          items: JSON.stringify(items)
+        }
+      };
+      // Set billing cycle to monthly
+      sessionConfig.line_items = items.map(item => ({
+        price_data: {
+          currency: 'usd',
+          product_data: {
+            name: `${item.name || item.id} License`,
+            description: item.description || item.accountLimit || `${item.name || item.id} cPanel License (Monthly Subscription)`
+          },
+          recurring: {
+            interval: 'month'
+          },
+          unit_amount: Math.round(item.price * 100)
+        },
+        quantity: item.quantity || 1
+      }));
+    } else {
+      // One-time payment (for manual subscriptions or one-time purchases)
+      sessionConfig.mode = 'payment';
+    }
+
+    const session = await stripe.checkout.sessions.create(sessionConfig);
 
     // Create order records
     for (const item of items) {
