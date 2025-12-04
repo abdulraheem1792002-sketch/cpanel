@@ -1,5 +1,6 @@
 import express from 'express';
 import { generateLicense } from '../services/cpanelService.js';
+import { sendLicenseEmail } from '../services/emailService.js';
 import Order from '../models/Order.js';
 import License from '../models/License.js';
 
@@ -195,6 +196,95 @@ router.get('/:licenseKey', async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Error retrieving license',
+      error: error.message
+    });
+  }
+});
+
+// GET /api/license/email/check
+// Check email service configuration
+router.get('/email/check', (req, res) => {
+  const emailConfigured = !!(process.env.EMAIL_USER && process.env.EMAIL_PASS);
+  const emailHost = process.env.EMAIL_HOST || 'smtp.office365.com';
+  const emailPort = process.env.EMAIL_PORT || '587';
+  const emailUser = process.env.EMAIL_USER;
+
+  res.json({
+    success: true,
+    emailConfigured,
+    emailHost,
+    emailPort,
+    emailUser: emailUser ? emailUser.substring(0, 3) + '***' : 'Not set',
+    message: emailConfigured 
+      ? 'Email service is configured' 
+      : 'Email service is NOT configured. Set EMAIL_USER and EMAIL_PASS in environment variables.'
+  });
+});
+
+// POST /api/license/resend-email/:orderId
+// Manually resend license email for an order
+router.post('/resend-email/:orderId', async (req, res) => {
+  try {
+    const { orderId } = req.params;
+
+    const order = await Order.findById(orderId);
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: 'Order not found'
+      });
+    }
+
+    if (!order.licenseKey) {
+      return res.status(400).json({
+        success: false,
+        message: 'No license key found for this order. License may not have been generated yet.'
+      });
+    }
+
+    if (!order.ipAddress) {
+      return res.status(400).json({
+        success: false,
+        message: 'No IP address found for this order'
+      });
+    }
+
+    console.log(`📧 Manually resending license email to ${order.userEmail} for order ${order._id}`);
+    const emailResult = await sendLicenseEmail(
+      order.userEmail,
+      order.licenseKey,
+      order.product,
+      order.amount,
+      order.ipAddress
+    );
+
+    if (emailResult.success) {
+      order.emailSent = true;
+      order.emailSentAt = new Date();
+      order.emailError = null;
+      await order.save();
+
+      return res.json({
+        success: true,
+        message: 'Email sent successfully',
+        messageId: emailResult.messageId
+      });
+    } else {
+      order.emailSent = false;
+      order.emailError = emailResult.error;
+      await order.save();
+
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to send email',
+        error: emailResult.error
+      });
+    }
+  } catch (error) {
+    console.error('Resend email error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error resending email',
       error: error.message
     });
   }
