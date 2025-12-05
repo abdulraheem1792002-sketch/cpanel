@@ -24,6 +24,7 @@ jobs:
           node-version: '22.x'
 
       - name: npm install, build, and test
+        working-directory: ./server
         run: |
           npm install
           npm run build --if-present
@@ -47,13 +48,14 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: node-app
+          path: .
       
       - name: Login to Azure
         uses: azure/login@v2
         with:
-          client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_1E654A195D4144F3993CB8EA9996FFD8 }}
-          tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_CC36BD6481254AC191D32059EE75D357 }}
-          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_51DBDE39F2E1441D8F2185827431A3BB }}
+          client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_DC07207E00034474BFDEF3E7D2D438F4 }}
+          tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_BD6E8690E2B546BF9BA32791C947A557 }}
+          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_7464FD193BBE4D5D9702FC5119C33575 }}
 
       - name: 'Deploy to Azure Web App'
         id: deploy-to-webapp
@@ -62,5 +64,3 @@ jobs:
           app-name: 'licensepal'
           slot-name: 'Production'
           package: .
-
-          
