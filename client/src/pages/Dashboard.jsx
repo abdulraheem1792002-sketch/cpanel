@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useAuth } from '../context/AuthContext'
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
+import { API_BASE_URL } from '../config/api'
 
 const Dashboard = () => {
   const { user, token } = useAuth()
@@ -25,10 +24,10 @@ const Dashboard = () => {
       }
 
       const [licensesRes, subscriptionsRes, ordersRes, statsRes] = await Promise.all([
-        fetch(`${API_URL}/api/dashboard/licenses`, { headers }),
-        fetch(`${API_URL}/api/dashboard/subscriptions`, { headers }),
-        fetch(`${API_URL}/api/dashboard/orders`, { headers }),
-        fetch(`${API_URL}/api/dashboard/stats`, { headers })
+        fetch(`${API_BASE_URL}/api/dashboard/licenses`, { headers }),
+        fetch(`${API_BASE_URL}/api/dashboard/subscriptions`, { headers }),
+        fetch(`${API_BASE_URL}/api/dashboard/orders`, { headers }),
+        fetch(`${API_BASE_URL}/api/dashboard/stats`, { headers })
       ])
 
       if (licensesRes.ok) {

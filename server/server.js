@@ -82,6 +82,26 @@ app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/webhook', webhookRoutes);
 
+// Root route
+app.get('/', (req, res) => {
+  res.json({ 
+    message: 'License Pal API Server',
+    status: 'Running',
+    version: '1.0.0',
+    endpoints: {
+      health: '/api/health',
+      products: '/api/products',
+      auth: '/api/auth',
+      checkout: '/api/checkout',
+      license: '/api/license',
+      subscription: '/api/subscription',
+      dashboard: '/api/dashboard',
+      admin: '/api/admin',
+      webhook: '/api/webhook'
+    }
+  });
+});
+
 // Health check
 app.get('/api/health', (req, res) => {
   res.json({ status: 'OK', message: 'License Pal API is running' });
