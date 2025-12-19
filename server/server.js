@@ -89,7 +89,14 @@ app.use(cors({
 }));
 
 // Stripe webhook needs raw body, so we handle it before express.json()
-app.use('/api/webhook', express.raw({ type: 'application/json' }));
+// Important: This must come before express.json() to preserve raw body for signature verification
+app.use('/api/webhook', express.raw({ 
+  type: 'application/json',
+  verify: (req, res, buf) => {
+    // Store raw body for webhook signature verification
+    req.rawBody = buf;
+  }
+}));
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));

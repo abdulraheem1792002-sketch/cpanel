@@ -108,12 +108,15 @@ router.post('/create-checkout-session', async (req, res) => {
     const paymentPref = paymentMethod || 'automatic'; // 'automatic' or 'manual'
 
     // Create Stripe checkout session
+    // Normalize FRONTEND_URL to prevent double slashes
+    const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/$/, '');
+    
     const sessionConfig = {
       payment_method_types: ['card'],
       line_items: lineItems,
       customer_email: normalizedEmail,
-      success_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/checkout`,
+      success_url: `${frontendUrl}/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${frontendUrl}/checkout`,
       metadata: {
         userEmail: normalizedEmail,
         ipAddress: ipAddress.trim(),

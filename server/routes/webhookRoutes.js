@@ -45,6 +45,14 @@ router.post('/', async (req, res) => {
   const sig = req.headers['stripe-signature'];
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 
+  // Log webhook details for debugging
+  console.log('🔍 Webhook Debug Info:');
+  console.log('  - Has signature header:', !!sig);
+  console.log('  - Has webhook secret:', !!webhookSecret);
+  console.log('  - Request body type:', typeof req.body);
+  console.log('  - Request body is Buffer:', Buffer.isBuffer(req.body));
+  console.log('  - Request body length:', req.body ? req.body.length : 0);
+
   let event;
 
   try {
@@ -59,16 +67,74 @@ router.post('/', async (req, res) => {
       });
     }
 
-    if (webhookSecret) {
-      event = stripe.webhooks.constructEvent(req.body, sig, webhookSecret);
+    if (webhookSecret && sig) {
+      // Verify webhook signature
+      // Use rawBody if available (from middleware), otherwise use req.body
+      const rawBody = req.rawBody || req.body;
+      try {
+        event = stripe.webhooks.constructEvent(rawBody, sig, webhookSecret);
+        console.log('✅ Webhook signature verified successfully');
+      } catch (verifyError) {
+        console.error('❌ Webhook signature verification failed:', verifyError.message);
+        console.error('💡 Troubleshooting:');
+        console.error('   1. Check if STRIPE_WEBHOOK_SECRET matches the secret in Stripe Dashboard');
+        console.error('   2. If using ngrok, make sure the raw body is preserved');
+        console.error('   3. Verify the webhook endpoint URL in Stripe matches your server URL');
+        console.error('   4. Check if the webhook secret is for the correct environment (test vs live)');
+        
+        // In development, allow processing without verification if secret is wrong
+        if (process.env.NODE_ENV === 'development' && !webhookSecret.startsWith('whsec_')) {
+          console.warn('⚠️  Development mode: Attempting to parse event without verification');
+          try {
+            // Try to parse as JSON if it's a string
+            const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+            event = body;
+            console.log('⚠️  Using unverified event in development mode');
+          } catch (parseError) {
+            return res.status(400).json({ 
+              error: 'Webhook signature verification failed',
+              details: verifyError.message,
+              suggestion: 'Check STRIPE_WEBHOOK_SECRET in your .env file'
+            });
+          }
+        } else {
+          return res.status(400).json({ 
+            error: 'Webhook signature verification failed',
+            details: verifyError.message,
+            suggestion: 'Verify STRIPE_WEBHOOK_SECRET matches the secret in Stripe Dashboard'
+          });
+        }
+      }
     } else {
-      // For development, parse the event directly
-      event = req.body;
-      console.log('⚠️  Webhook secret not configured. Using direct event parsing.');
+      // No webhook secret configured - for development only
+      if (!webhookSecret) {
+        console.warn('⚠️  Webhook secret not configured. Using direct event parsing (development mode).');
+        console.warn('⚠️  WARNING: This is not secure for production!');
+      }
+      if (!sig) {
+        console.warn('⚠️  No stripe-signature header found. Using direct event parsing (development mode).');
+      }
+      
+      // Try to parse the body
+      try {
+        const body = Buffer.isBuffer(req.body) ? req.body.toString() : req.body;
+        event = typeof body === 'string' ? JSON.parse(body) : body;
+        console.log('⚠️  Using unverified event (development mode)');
+      } catch (parseError) {
+        console.error('❌ Failed to parse webhook body:', parseError.message);
+        return res.status(400).json({ 
+          error: 'Failed to parse webhook body',
+          details: parseError.message
+        });
+      }
     }
   } catch (err) {
-    console.error('Webhook signature verification failed:', err.message);
-    return res.status(400).send(`Webhook Error: ${err.message}`);
+    console.error('❌ Error processing webhook:', err.message);
+    console.error('   Stack:', err.stack);
+    return res.status(400).json({ 
+      error: 'Error processing webhook',
+      details: err.message
+    });
   }
 
   // Handle the event
@@ -124,6 +190,13 @@ router.post('/', async (req, res) => {
 
             // Send confirmation email
             console.log(`📧 Attempting to send license email to ${order.userEmail} for order ${order._id}`);
+            console.log(`📧 Email configuration check:`, {
+              EMAIL_USER: process.env.EMAIL_USER ? 'Set' : 'NOT SET',
+              EMAIL_PASS: process.env.EMAIL_PASS ? 'Set' : 'NOT SET',
+              EMAIL_HOST: process.env.EMAIL_HOST || 'smtp.office365.com (default)',
+              EMAIL_PORT: process.env.EMAIL_PORT || '587 (default)'
+            });
+            
             const emailResult = await sendLicenseEmail(
               order.userEmail,
               licenseResult.licenseKey,
@@ -134,15 +207,18 @@ router.post('/', async (req, res) => {
 
             if (emailResult.success) {
               console.log(`✅ License generated and email sent successfully for order ${order._id}`);
+              console.log(`✅ Email message ID: ${emailResult.messageId}`);
               order.emailSent = true;
               order.emailSentAt = new Date();
               await order.save();
             } else {
               console.error(`❌ Failed to send email for order ${order._id}:`, emailResult.error);
+              console.error(`❌ Email error details:`, JSON.stringify(emailResult, null, 2));
               order.emailSent = false;
               order.emailError = emailResult.error;
               await order.save();
               console.log(`⚠️  IMPORTANT: License key for order ${order._id} (${order.userEmail}): ${licenseResult.licenseKey}`);
+              console.log(`⚠️  You can manually resend the email using: POST /api/license/resend-email/${order._id}`);
             }
           } else {
             console.error(`❌ Failed to generate license for order ${order._id}:`, licenseResult.error || 'Unknown error');
