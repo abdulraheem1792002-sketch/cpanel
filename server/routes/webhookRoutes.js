@@ -4,7 +4,7 @@ import Order from '../models/Order.js';
 import Subscription from '../models/Subscription.js';
 import License from '../models/License.js';
 import { generateLicense } from '../services/cpanelService.js';
-import { sendLicenseEmail } from '../services/emailService.js';
+import { sendMultipleLicensesEmail } from '../services/emailService.js';
 
 const router = express.Router();
 
@@ -145,87 +145,8 @@ router.post('/', async (req, res) => {
     console.log(`💳 Checkout session completed: ${session.id}`);
 
     try {
-      const isSubscription = session.mode === 'subscription';
-      const paymentMethod = session.metadata?.paymentMethod || 'automatic';
-      const ipAddress = session.metadata?.ipAddress;
-
-      if (isSubscription && session.subscription) {
-        // Handle subscription creation
-        await handleSubscriptionCreated(session, paymentMethod, ipAddress);
-      } else {
-        // Handle one-time payment
-        const orders = await Order.find({ 
-          stripeSessionId: session.id,
-          paymentStatus: 'pending'
-        });
-
-        if (orders.length === 0) {
-          console.log('No pending orders found for session:', session.id);
-          return res.json({ received: true });
-        }
-
-        // Process each order
-        for (const order of orders) {
-          // Update payment status
-          order.paymentStatus = 'completed';
-          order.stripePaymentIntentId = session.payment_intent;
-          await order.save();
-
-          // Get IP address from order or session metadata
-          const orderIpAddress = order.ipAddress || ipAddress;
-          
-          if (!orderIpAddress) {
-            console.error(`❌ No IP address found for order ${order._id}. Cannot generate license.`);
-            continue;
-          }
-
-          // Generate license
-          console.log(`Generating license for order ${order._id}, product: ${order.product}, IP: ${orderIpAddress}`);
-          const licenseResult = await generateLicense(order.product, order._id, orderIpAddress);
-
-          if (licenseResult.success) {
-            // Update order with license key
-            order.licenseKey = licenseResult.licenseKey;
-            await order.save();
-
-            // Send confirmation email
-            console.log(`📧 Attempting to send license email to ${order.userEmail} for order ${order._id}`);
-            console.log(`📧 Email configuration check:`, {
-              EMAIL_USER: process.env.EMAIL_USER ? 'Set' : 'NOT SET',
-              EMAIL_PASS: process.env.EMAIL_PASS ? 'Set' : 'NOT SET',
-              EMAIL_HOST: process.env.EMAIL_HOST || 'smtp.office365.com (default)',
-              EMAIL_PORT: process.env.EMAIL_PORT || '587 (default)'
-            });
-            
-            const emailResult = await sendLicenseEmail(
-              order.userEmail,
-              licenseResult.licenseKey,
-              order.product,
-              order.amount,
-              orderIpAddress
-            );
-
-            if (emailResult.success) {
-              console.log(`✅ License generated and email sent successfully for order ${order._id}`);
-              console.log(`✅ Email message ID: ${emailResult.messageId}`);
-              order.emailSent = true;
-              order.emailSentAt = new Date();
-              await order.save();
-            } else {
-              console.error(`❌ Failed to send email for order ${order._id}:`, emailResult.error);
-              console.error(`❌ Email error details:`, JSON.stringify(emailResult, null, 2));
-              order.emailSent = false;
-              order.emailError = emailResult.error;
-              await order.save();
-              console.log(`⚠️  IMPORTANT: License key for order ${order._id} (${order.userEmail}): ${licenseResult.licenseKey}`);
-              console.log(`⚠️  You can manually resend the email using: POST /api/license/resend-email/${order._id}`);
-            }
-          } else {
-            console.error(`❌ Failed to generate license for order ${order._id}:`, licenseResult.error || 'Unknown error');
-          }
-        }
-      }
-
+      // All purchases are subscriptions - handle them uniformly
+      await handleSubscriptionCheckout(session);
       res.json({ received: true });
     } catch (error) {
       console.error('Error processing webhook:', error);
@@ -252,142 +173,246 @@ router.post('/', async (req, res) => {
   }
 });
 
-// Handle subscription creation
-const handleSubscriptionCreated = async (session, paymentMethod, ipAddress) => {
+// Handle subscription checkout - creates licenses for all items
+const handleSubscriptionCheckout = async (session) => {
   try {
     const stripe = getStripe();
-    if (!stripe || !session.subscription) return;
+    if (!stripe) return;
 
-    const stripeSubscription = await stripe.subscriptions.retrieve(session.subscription);
-    const customer = await stripe.customers.retrieve(stripeSubscription.customer);
+    const userEmail = (session.metadata?.userEmail || session.customer_email || '').toLowerCase().trim();
     
-    // Parse items from metadata
-    const items = JSON.parse(session.metadata?.items || '[]');
-    if (items.length === 0) return;
+    // Parse license details from metadata
+    let licenseDetails = [];
+    try {
+      licenseDetails = JSON.parse(session.metadata?.licenseDetails || '[]');
+    } catch (e) {
+      console.error('Failed to parse licenseDetails from metadata:', e);
+    }
 
-    const item = items[0];
-    const purchaseDate = new Date(); // Today's date when subscription is created
-    const purchaseDay = purchaseDate.getDate(); // Day of month (1-31)
+    if (licenseDetails.length === 0) {
+      console.log('No license details found in session metadata');
+      // Fallback: try to get from orders
+      const orders = await Order.find({ 
+        stripeSessionId: session.id,
+        paymentStatus: 'pending'
+      }).sort({ licenseIndex: 1 });
+
+      if (orders.length === 0) {
+        console.log('No pending orders found for session:', session.id);
+        return;
+      }
+
+      licenseDetails = orders.map(order => ({
+        productId: order.product,
+        productName: order.product === 'admin' ? 'Admin' : 'Pro',
+        price: order.amount,
+        ipAddress: order.ipAddress
+      }));
+    }
+
+    console.log(`📋 Processing ${licenseDetails.length} license(s) for ${userEmail}`);
+
+    const purchaseDate = new Date();
+    const purchaseDay = purchaseDate.getDate();
     
     // Calculate due date (same day next month)
     const dueDate = new Date(purchaseDate);
     dueDate.setMonth(dueDate.getMonth() + 1);
-    dueDate.setDate(purchaseDay); // Set to same day of month
+    
+    // Handle edge case for months with fewer days
+    if (dueDate.getDate() !== purchaseDay) {
+      dueDate.setDate(0); // Use last day of month
+    }
     
     // Calculate billing date (7 days before due date)
     const billingDate = new Date(dueDate);
     billingDate.setDate(billingDate.getDate() - 7);
 
-    // Normalize email to lowercase for consistency
-    const userEmail = (customer.email || session.customer_email || '').toLowerCase().trim();
-    
-    // Create subscription record
-    const subscription = await Subscription.create({
-      userEmail: userEmail,
-      product: item.id,
-      amount: item.price,
-      ipAddress: ipAddress || session.metadata?.ipAddress,
-      paymentMethod: paymentMethod,
-      stripeSubscriptionId: stripeSubscription.id,
-      stripeCustomerId: stripeSubscription.customer,
-      currentPeriodStart: new Date(stripeSubscription.current_period_start * 1000),
-      currentPeriodEnd: dueDate, // Due date based on purchase date
-      nextBillingDate: billingDate, // 7 days before due date
-      purchaseDay: purchaseDay, // Store the day of month for future renewals
-      status: 'active'
-    });
+    // Store all generated licenses for consolidated email
+    const generatedLicenses = [];
+    let totalAmount = 0;
 
-    // Generate initial license
-    const licenseResult = await generateLicense(item.id, subscription._id.toString(), ipAddress || session.metadata?.ipAddress);
-    
-    if (licenseResult.success) {
-      subscription.licenseKey = licenseResult.licenseKey;
-      if (licenseResult.license) {
-        subscription.licenseId = licenseResult.license._id;
+    // Process each license
+    for (let i = 0; i < licenseDetails.length; i++) {
+      const license = licenseDetails[i];
+      const productId = license.productId || license.id || 'admin';
+      const ipAddress = license.ipAddress?.trim();
+
+      if (!ipAddress) {
+        console.error(`❌ No IP address for license ${i + 1}. Skipping.`);
+        continue;
       }
-      await subscription.save();
 
-      // Send license email
-      await sendLicenseEmail(
-        subscription.userEmail,
-        licenseResult.licenseKey,
-        subscription.product,
-        subscription.amount,
-        subscription.ipAddress
+      console.log(`📝 Processing license ${i + 1}: ${productId} - IP: ${ipAddress}`);
+
+      // Create subscription record for this license
+      const subscription = await Subscription.create({
+        userEmail: userEmail,
+        product: productId,
+        amount: license.price || 0,
+        ipAddress: ipAddress,
+        paymentMethod: 'automatic',
+        stripeSubscriptionId: session.subscription || null,
+        stripeCustomerId: session.customer || null,
+        currentPeriodStart: purchaseDate,
+        currentPeriodEnd: dueDate,
+        nextBillingDate: billingDate,
+        purchaseDay: purchaseDay,
+        status: 'active'
+      });
+
+      // Generate license key
+      const licenseResult = await generateLicense(productId, subscription._id.toString(), ipAddress);
+      
+      if (licenseResult.success) {
+        subscription.licenseKey = licenseResult.licenseKey;
+        if (licenseResult.license) {
+          subscription.licenseId = licenseResult.license._id;
+        }
+        await subscription.save();
+
+        generatedLicenses.push({
+          productId: productId,
+          productName: productId === 'admin' ? 'Admin' : 'Pro',
+          licenseKey: licenseResult.licenseKey,
+          ipAddress: ipAddress,
+          price: license.price || 0
+        });
+
+        totalAmount += license.price || 0;
+
+        console.log(`✅ License ${i + 1} generated: ${licenseResult.licenseKey}`);
+      } else {
+        console.error(`❌ Failed to generate license ${i + 1}:`, licenseResult.error);
+      }
+
+      // Update corresponding order if exists
+      const order = await Order.findOne({
+        stripeSessionId: session.id,
+        ipAddress: ipAddress,
+        paymentStatus: 'pending'
+      });
+
+      if (order) {
+        order.paymentStatus = 'completed';
+        order.stripePaymentIntentId = session.payment_intent;
+        if (licenseResult.success) {
+          order.licenseKey = licenseResult.licenseKey;
+        }
+        await order.save();
+      }
+    }
+
+    // Send consolidated email with all licenses
+    if (generatedLicenses.length > 0) {
+      console.log(`📧 Sending consolidated email to ${userEmail} with ${generatedLicenses.length} license(s)`);
+      
+      const emailResult = await sendMultipleLicensesEmail(
+        userEmail,
+        generatedLicenses,
+        totalAmount
       );
 
-      console.log(`✅ Subscription created and license generated: ${subscription._id}`);
+      if (emailResult.success) {
+        console.log(`✅ Consolidated email sent successfully: ${emailResult.messageId}`);
+        
+        // Update all orders to mark email as sent
+        await Order.updateMany(
+          { stripeSessionId: session.id },
+          { 
+            emailSent: true, 
+            emailSentAt: new Date() 
+          }
+        );
+      } else {
+        console.error(`❌ Failed to send consolidated email:`, emailResult.error);
+        
+        // Log all licenses for manual recovery
+        console.log(`⚠️  IMPORTANT: Licenses generated but email failed. Manual recovery needed:`);
+        generatedLicenses.forEach((lic, idx) => {
+          console.log(`   License ${idx + 1}: ${lic.productName} - Key: ${lic.licenseKey} - IP: ${lic.ipAddress}`);
+        });
+        
+        await Order.updateMany(
+          { stripeSessionId: session.id },
+          { 
+            emailSent: false, 
+            emailError: emailResult.error 
+          }
+        );
+      }
     }
+
+    console.log(`✅ Subscription checkout processed: ${generatedLicenses.length} license(s) created`);
+
   } catch (error) {
-    console.error('Error handling subscription creation:', error);
+    console.error('Error handling subscription checkout:', error);
   }
 };
 
 // Handle subscription update
 const handleSubscriptionUpdate = async (stripeSubscription) => {
   try {
-    const subscription = await Subscription.findOne({
+    // Find all subscriptions with this stripe subscription ID
+    const subscriptions = await Subscription.find({
       stripeSubscriptionId: stripeSubscription.id
     });
 
-    if (!subscription) return;
+    for (const subscription of subscriptions) {
+      subscription.currentPeriodStart = new Date(stripeSubscription.current_period_start * 1000);
+      subscription.currentPeriodEnd = new Date(stripeSubscription.current_period_end * 1000);
+      
+      const nextBillingDate = new Date(stripeSubscription.current_period_end * 1000);
+      nextBillingDate.setDate(nextBillingDate.getDate() - 7);
+      subscription.nextBillingDate = nextBillingDate;
 
-    subscription.currentPeriodStart = new Date(stripeSubscription.current_period_start * 1000);
-    subscription.currentPeriodEnd = new Date(stripeSubscription.current_period_end * 1000);
+      if (stripeSubscription.status === 'active') {
+        subscription.status = 'active';
+        subscription.cancelAtPeriodEnd = stripeSubscription.cancel_at_period_end || false;
+      } else if (stripeSubscription.status === 'past_due') {
+        subscription.status = 'past_due';
+      } else if (stripeSubscription.status === 'canceled') {
+        subscription.status = 'expired';
+        subscription.canceledAt = new Date();
+      }
+
+      // Reset reminder flags for new billing period
+      if (stripeSubscription.status === 'active') {
+        subscription.reminder7DaysSent = false;
+        subscription.reminder3DaysSent = false;
+        subscription.reminder1DaySent = false;
+      }
+
+      await subscription.save();
+    }
     
-    const nextBillingDate = new Date(stripeSubscription.current_period_end * 1000);
-    nextBillingDate.setDate(3);
-    subscription.nextBillingDate = nextBillingDate;
-
-    if (stripeSubscription.status === 'active') {
-      subscription.status = 'active';
-      subscription.cancelAtPeriodEnd = stripeSubscription.cancel_at_period_end || false;
-    } else if (stripeSubscription.status === 'past_due') {
-      subscription.status = 'past_due';
-    } else if (stripeSubscription.status === 'canceled') {
-      subscription.status = 'expired';
-      subscription.canceledAt = new Date();
-    }
-
-    // Reset reminder flags for new billing period
-    if (stripeSubscription.status === 'active') {
-      subscription.reminder7DaysSent = false;
-      subscription.reminder3DaysSent = false;
-      subscription.reminder1DaySent = false;
-    }
-
-    await subscription.save();
-    console.log(`✅ Subscription updated: ${subscription._id}`);
+    console.log(`✅ Updated ${subscriptions.length} subscription(s) for Stripe subscription: ${stripeSubscription.id}`);
   } catch (error) {
     console.error('Error handling subscription update:', error);
   }
 };
 
 // Handle successful invoice payment (renewal)
+// License key stays the SAME - only payment renews and subscription period extends
 const handleInvoicePaymentSucceeded = async (invoice) => {
   try {
     if (!invoice.subscription) return; // Not a subscription invoice
 
-    const subscription = await Subscription.findOne({
+    // Find all subscriptions with this stripe subscription ID
+    const subscriptions = await Subscription.find({
       stripeSubscriptionId: invoice.subscription
     });
 
-    if (!subscription) return;
+    if (subscriptions.length === 0) return;
 
-    // Renew license
-    const licenseResult = await generateLicense(
-      subscription.product,
-      subscription._id.toString(),
-      subscription.ipAddress
-    );
+    const userEmail = subscriptions[0].userEmail;
+    let totalAmount = 0;
 
-    if (licenseResult.success) {
-      subscription.licenseKey = licenseResult.licenseKey;
-      
+    for (const subscription of subscriptions) {
+      // Keep license active (same key, just extend the period)
       if (subscription.licenseId) {
         const license = await License.findById(subscription.licenseId);
         if (license) {
-          license.licenseKey = licenseResult.licenseKey;
           license.status = 'active';
           await license.save();
         }
@@ -397,46 +422,35 @@ const handleInvoicePaymentSucceeded = async (invoice) => {
       const now = new Date();
       subscription.currentPeriodStart = now;
       
-      // Calculate next due date based on purchase day
       const purchaseDay = subscription.purchaseDay || 10;
       const nextMonth = now.getMonth() + 1;
       const nextYear = nextMonth > 11 ? now.getFullYear() + 1 : now.getFullYear();
       const actualNextMonth = nextMonth > 11 ? 0 : nextMonth;
       
-      // Set due date to same day of next month
       const nextDueDate = new Date(nextYear, actualNextMonth, purchaseDay);
       
-      // Handle edge case: if purchase day is 31 and next month has fewer days
       if (nextDueDate.getDate() !== purchaseDay) {
-        nextDueDate.setDate(0); // Use last day of month
+        nextDueDate.setDate(0);
       }
       
       subscription.currentPeriodEnd = nextDueDate;
       
-      // Calculate billing date (7 days before due date)
       const nextBillingDate = new Date(nextDueDate);
       nextBillingDate.setDate(nextBillingDate.getDate() - 7);
       subscription.nextBillingDate = nextBillingDate;
       
-      // Reset reminders
       subscription.reminder7DaysSent = false;
       subscription.reminder3DaysSent = false;
       subscription.reminder1DaySent = false;
       subscription.status = 'active';
       
       await subscription.save();
-
-      // Send renewal confirmation
-      await sendLicenseEmail(
-        subscription.userEmail,
-        licenseResult.licenseKey,
-        subscription.product,
-        subscription.amount,
-        subscription.ipAddress
-      );
-
-      console.log(`✅ Subscription renewed: ${subscription._id}`);
+      totalAmount += subscription.amount;
     }
+
+    console.log(`✅ ${subscriptions.length} subscription(s) renewed for ${userEmail} - Total: $${totalAmount.toFixed(2)}`);
+    // Note: License keys remain the same, no new email needed for renewal
+    // Customer already has their license key from initial purchase
   } catch (error) {
     console.error('Error handling invoice payment succeeded:', error);
   }
@@ -447,16 +461,16 @@ const handleInvoicePaymentFailed = async (invoice) => {
   try {
     if (!invoice.subscription) return;
 
-    const subscription = await Subscription.findOne({
+    const subscriptions = await Subscription.find({
       stripeSubscriptionId: invoice.subscription
     });
 
-    if (!subscription) return;
+    for (const subscription of subscriptions) {
+      subscription.status = 'past_due';
+      await subscription.save();
+    }
 
-    subscription.status = 'past_due';
-    await subscription.save();
-
-    console.log(`⚠️ Subscription payment failed: ${subscription._id}`);
+    console.log(`⚠️ Payment failed for ${subscriptions.length} subscription(s)`);
   } catch (error) {
     console.error('Error handling invoice payment failed:', error);
   }
@@ -465,30 +479,30 @@ const handleInvoicePaymentFailed = async (invoice) => {
 // Handle subscription deletion
 const handleSubscriptionDeleted = async (stripeSubscription) => {
   try {
-    const subscription = await Subscription.findOne({
+    const subscriptions = await Subscription.find({
       stripeSubscriptionId: stripeSubscription.id
     });
 
-    if (!subscription) return;
+    for (const subscription of subscriptions) {
+      subscription.status = 'expired';
+      subscription.canceledAt = new Date();
 
-    subscription.status = 'expired';
-    subscription.canceledAt = new Date();
-
-    // Suspend license
-    if (subscription.licenseId) {
-      const license = await License.findById(subscription.licenseId);
-      if (license) {
-        license.status = 'suspended';
-        await license.save();
+      // Suspend license
+      if (subscription.licenseId) {
+        const license = await License.findById(subscription.licenseId);
+        if (license) {
+          license.status = 'suspended';
+          await license.save();
+        }
       }
+
+      await subscription.save();
     }
 
-    await subscription.save();
-    console.log(`❌ Subscription cancelled: ${subscription._id}`);
+    console.log(`❌ ${subscriptions.length} subscription(s) cancelled`);
   } catch (error) {
     console.error('Error handling subscription deletion:', error);
   }
 };
 
 export default router;
-

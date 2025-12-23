@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useAuth } from '../context/AuthContext'
-import { API_BASE_URL } from '../config/api'
+import api from '../config/api'
 
 const Dashboard = () => {
   const { user, token } = useAuth()
@@ -9,7 +9,8 @@ const Dashboard = () => {
   const [orders, setOrders] = useState([])
   const [stats, setStats] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [activeTab, setActiveTab] = useState('licenses')
+  const [activeTab, setActiveTab] = useState('subscriptions')
+  const [cancellingId, setCancellingId] = useState(null)
 
   useEffect(() => {
     if (token) {
@@ -24,43 +25,58 @@ const Dashboard = () => {
       }
 
       const [licensesRes, subscriptionsRes, ordersRes, statsRes] = await Promise.all([
-        fetch(`${API_BASE_URL}/api/dashboard/licenses`, { headers }),
-        fetch(`${API_BASE_URL}/api/dashboard/subscriptions`, { headers }),
-        fetch(`${API_BASE_URL}/api/dashboard/orders`, { headers }),
-        fetch(`${API_BASE_URL}/api/dashboard/stats`, { headers })
+        api.get('/api/dashboard/licenses', { headers }),
+        api.get('/api/dashboard/subscriptions', { headers }),
+        api.get('/api/dashboard/orders', { headers }),
+        api.get('/api/dashboard/stats', { headers })
       ])
 
-      if (licensesRes.ok) {
-        const data = await licensesRes.json()
-        if (data.success) {
-          setLicenses(data.licenses)
-        }
+      if (licensesRes.data.success) {
+        setLicenses(licensesRes.data.licenses)
       }
 
-      if (subscriptionsRes.ok) {
-        const data = await subscriptionsRes.json()
-        if (data.success) {
-          setSubscriptions(data.subscriptions)
-        }
+      if (subscriptionsRes.data.success) {
+        setSubscriptions(subscriptionsRes.data.subscriptions)
       }
 
-      if (ordersRes.ok) {
-        const data = await ordersRes.json()
-        if (data.success) {
-          setOrders(data.orders)
-        }
+      if (ordersRes.data.success) {
+        setOrders(ordersRes.data.orders)
       }
 
-      if (statsRes.ok) {
-        const data = await statsRes.json()
-        if (data.success) {
-          setStats(data.stats)
-        }
+      if (statsRes.data.success) {
+        setStats(statsRes.data.stats)
       }
     } catch (error) {
       console.error('Error fetching dashboard data:', error)
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleCancelSubscription = async (subscriptionId) => {
+    if (!confirm('Are you sure you want to cancel this subscription? Your license will remain active until the end of the current billing period.')) {
+      return
+    }
+
+    setCancellingId(subscriptionId)
+    try {
+      const response = await api.post(`/api/subscription/cancel/${subscriptionId}`, {}, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      })
+
+      if (response.data.success) {
+        alert('Subscription cancelled successfully. Your license will remain active until the end of the billing period.')
+        fetchData() // Refresh data
+      } else {
+        alert('Failed to cancel subscription: ' + (response.data.message || 'Unknown error'))
+      }
+    } catch (error) {
+      console.error('Error cancelling subscription:', error)
+      alert('Error cancelling subscription: ' + (error.response?.data?.message || error.message))
+    } finally {
+      setCancellingId(null)
     }
   }
 
@@ -106,6 +122,16 @@ const Dashboard = () => {
           <div className="border-b border-gray-200">
             <nav className="flex -mb-px">
               <button
+                onClick={() => setActiveTab('subscriptions')}
+                className={`py-4 px-6 text-sm font-medium border-b-2 ${
+                  activeTab === 'subscriptions'
+                    ? 'border-primary text-primary'
+                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                }`}
+              >
+                My Subscriptions
+              </button>
+              <button
                 onClick={() => setActiveTab('licenses')}
                 className={`py-4 px-6 text-sm font-medium border-b-2 ${
                   activeTab === 'licenses'
@@ -114,16 +140,6 @@ const Dashboard = () => {
                 }`}
               >
                 Licenses
-              </button>
-              <button
-                onClick={() => setActiveTab('subscriptions')}
-                className={`py-4 px-6 text-sm font-medium border-b-2 ${
-                  activeTab === 'subscriptions'
-                    ? 'border-primary text-primary'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
-              >
-                Subscriptions
               </button>
               <button
                 onClick={() => setActiveTab('orders')}
@@ -139,6 +155,92 @@ const Dashboard = () => {
           </div>
 
           <div className="p-6">
+            {activeTab === 'subscriptions' && (
+              <div>
+                <h2 className="text-xl font-semibold mb-4">My Subscriptions</h2>
+                <p className="text-sm text-gray-500 mb-4">
+                  Your subscriptions auto-renew monthly. You can cancel anytime and your license will remain active until the end of the billing period.
+                </p>
+                {subscriptions.length === 0 ? (
+                  <p className="text-gray-500">No subscriptions found.</p>
+                ) : (
+                  <div className="space-y-4">
+                    {subscriptions.map((sub) => {
+                      const subId = sub.id || sub._id
+                      return (
+                        <div key={subId} className="border border-gray-200 rounded-lg p-4">
+                          <div className="flex justify-between items-start">
+                            <div className="flex-1">
+                              <h3 className="font-semibold text-lg">
+                                {sub.product === 'admin' ? 'Admin' : 'Pro'} License Subscription
+                              </h3>
+                              <div className="mt-2 space-y-1">
+                                <p className="text-sm">
+                                  <span className="font-medium">Amount:</span> ${sub.amount?.toFixed(2) || '0.00'}/month
+                                </p>
+                                <p className="text-sm">
+                                  <span className="font-medium">IP Address:</span> {sub.ipAddress || 'N/A'}
+                                </p>
+                                <p className="text-sm">
+                                  <span className="font-medium">Status:</span>{' '}
+                                  <span
+                                    className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
+                                      sub.status === 'active'
+                                        ? 'bg-green-100 text-green-800'
+                                        : sub.status === 'past_due'
+                                        ? 'bg-yellow-100 text-yellow-800'
+                                        : 'bg-red-100 text-red-800'
+                                    }`}
+                                  >
+                                    {sub.status}
+                                    {sub.cancelAtPeriodEnd && ' (Cancelling)'}
+                                  </span>
+                                </p>
+                                <p className="text-sm">
+                                  <span className="font-medium">Current Period:</span>{' '}
+                                  {new Date(sub.currentPeriodStart).toLocaleDateString()} -{' '}
+                                  {new Date(sub.currentPeriodEnd).toLocaleDateString()}
+                                </p>
+                                <p className="text-sm">
+                                  <span className="font-medium">Next Payment:</span>{' '}
+                                  {sub.cancelAtPeriodEnd 
+                                    ? <span className="text-red-600">Cancelled - No more charges</span>
+                                    : new Date(sub.nextBillingDate).toLocaleDateString()
+                                  }
+                                </p>
+                                {sub.licenseKey && (
+                                  <div className="mt-3 p-3 bg-gray-50 rounded-lg">
+                                    <p className="text-sm font-medium text-gray-700">License Key:</p>
+                                    <p className="font-mono text-sm text-primary break-all">{sub.licenseKey}</p>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                            <div className="ml-4">
+                              {sub.status === 'active' && !sub.cancelAtPeriodEnd && (
+                                <button
+                                  onClick={() => handleCancelSubscription(subId)}
+                                  disabled={cancellingId === subId}
+                                  className="px-4 py-2 text-sm font-medium text-red-600 border border-red-600 rounded-lg hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                >
+                                  {cancellingId === subId ? 'Cancelling...' : 'Cancel Subscription'}
+                                </button>
+                              )}
+                              {sub.cancelAtPeriodEnd && (
+                                <span className="px-4 py-2 text-sm font-medium text-gray-500 border border-gray-300 rounded-lg">
+                                  Cancellation Scheduled
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
             {activeTab === 'licenses' && (
               <div>
                 <h2 className="text-xl font-semibold mb-4">My Licenses</h2>
@@ -180,72 +282,7 @@ const Dashboard = () => {
                                       ? new Date(license.nextBillingDate).toLocaleDateString()
                                       : 'N/A'}
                                   </p>
-                                  <p className="text-sm">
-                                    <span className="font-medium">Payment Method:</span>{' '}
-                                    {license.paymentMethod === 'automatic' ? 'Automatic' : 'Manual'}
-                                  </p>
                                 </>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {activeTab === 'subscriptions' && (
-              <div>
-                <h2 className="text-xl font-semibold mb-4">My Subscriptions</h2>
-                {subscriptions.length === 0 ? (
-                  <p className="text-gray-500">No subscriptions found.</p>
-                ) : (
-                  <div className="space-y-4">
-                    {subscriptions.map((sub) => (
-                      <div key={sub.id} className="border border-gray-200 rounded-lg p-4">
-                        <div className="flex justify-between items-start">
-                          <div>
-                            <h3 className="font-semibold text-lg">
-                              {sub.product === 'admin' ? 'Admin' : 'Pro'} Subscription
-                            </h3>
-                            <div className="mt-2 space-y-1">
-                              <p className="text-sm">
-                                <span className="font-medium">Amount:</span> ${sub.amount.toFixed(2)}/month
-                              </p>
-                              <p className="text-sm">
-                                <span className="font-medium">Status:</span>{' '}
-                                <span
-                                  className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                                    sub.status === 'active'
-                                      ? 'bg-green-100 text-green-800'
-                                      : sub.status === 'past_due'
-                                      ? 'bg-yellow-100 text-yellow-800'
-                                      : 'bg-red-100 text-red-800'
-                                  }`}
-                                >
-                                  {sub.status}
-                                </span>
-                              </p>
-                              <p className="text-sm">
-                                <span className="font-medium">Current Period:</span>{' '}
-                                {new Date(sub.currentPeriodStart).toLocaleDateString()} -{' '}
-                                {new Date(sub.currentPeriodEnd).toLocaleDateString()}
-                              </p>
-                              <p className="text-sm">
-                                <span className="font-medium">Next Billing:</span>{' '}
-                                {new Date(sub.nextBillingDate).toLocaleDateString()}
-                              </p>
-                              <p className="text-sm">
-                                <span className="font-medium">Payment Method:</span>{' '}
-                                {sub.paymentMethod === 'automatic' ? 'Automatic' : 'Manual'}
-                              </p>
-                              {sub.licenseKey && (
-                                <p className="text-sm mt-2">
-                                  <span className="font-medium">License Key:</span>{' '}
-                                  <span className="font-mono text-xs">{sub.licenseKey}</span>
-                                </p>
                               )}
                             </div>
                           </div>
@@ -273,7 +310,7 @@ const Dashboard = () => {
                             </h3>
                             <div className="mt-2 space-y-1">
                               <p className="text-sm">
-                                <span className="font-medium">Amount:</span> ${order.amount.toFixed(2)}
+                                <span className="font-medium">Amount:</span> ${order.amount?.toFixed(2) || '0.00'}
                               </p>
                               <p className="text-sm">
                                 <span className="font-medium">Payment Status:</span>{' '}
@@ -324,4 +361,3 @@ const Dashboard = () => {
 }
 
 export default Dashboard
-

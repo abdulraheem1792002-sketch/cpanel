@@ -38,6 +38,10 @@ const orderSchema = new mongoose.Schema({
     required: true,
     trim: true
   },
+  licenseIndex: {
+    type: Number,
+    default: 0
+  },
   emailSent: {
     type: Boolean,
     default: false

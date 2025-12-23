@@ -508,11 +508,7 @@ router.put('/subscriptions/:id/status', async (req, res) => {
       });
     }
 
-    const subscription = await Subscription.findByIdAndUpdate(
-      req.params.id,
-      { status },
-      { new: true }
-    ).populate('licenseId');
+    const subscription = await Subscription.findById(req.params.id);
 
     if (!subscription) {
       return res.status(404).json({
@@ -521,10 +517,39 @@ router.put('/subscriptions/:id/status', async (req, res) => {
       });
     }
 
+    // Update subscription status
+    subscription.status = status;
+    
+    // If reactivating subscription, also reactivate the license
+    if (status === 'active') {
+      subscription.cancelAtPeriodEnd = false;
+      subscription.canceledAt = null;
+      
+      // Reactivate associated license
+      if (subscription.licenseId) {
+        await License.findByIdAndUpdate(subscription.licenseId, { status: 'active' });
+      }
+    }
+    
+    // If cancelling/expiring subscription, suspend the license
+    if (status === 'canceled' || status === 'expired') {
+      subscription.canceledAt = subscription.canceledAt || new Date();
+      
+      // Suspend associated license
+      if (subscription.licenseId) {
+        await License.findByIdAndUpdate(subscription.licenseId, { status: 'suspended' });
+      }
+    }
+
+    await subscription.save();
+    
+    // Fetch updated subscription with populated license
+    const updatedSubscription = await Subscription.findById(req.params.id).populate('licenseId');
+
     res.json({
       success: true,
       message: 'Subscription status updated successfully',
-      subscription
+      subscription: updatedSubscription
     });
   } catch (error) {
     console.error('Admin update subscription status error:', error);

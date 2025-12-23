@@ -1,7 +1,6 @@
 import Subscription from '../models/Subscription.js';
 import License from '../models/License.js';
-import { generateLicense } from './cpanelService.js';
-import { sendLicenseEmail, sendRenewalReminderEmail, sendRenewalWarningEmail, sendCancellationWarningEmail } from './emailService.js';
+import { sendRenewalReminderEmail, sendRenewalWarningEmail, sendCancellationWarningEmail } from './emailService.js';
 import Stripe from 'stripe';
 
 /**
@@ -180,82 +179,59 @@ const processRenewal = async (subscription) => {
 };
 
 /**
- * Renew a license (generate new license key)
+ * Renew a subscription (license key stays the SAME, only extend period)
  */
 const renewLicense = async (subscription) => {
   try {
-    console.log(`🔄 Renewing license for subscription ${subscription._id}`);
+    console.log(`🔄 Renewing subscription ${subscription._id} - License key stays same`);
     
-    // Generate new license
-    const licenseResult = await generateLicense(
-      subscription.product,
-      subscription._id.toString(),
-      subscription.ipAddress
-    );
-
-    if (licenseResult.success) {
-      // Update subscription with new license
-      subscription.licenseKey = licenseResult.licenseKey;
-      
-      // Update license record if exists
-      if (subscription.licenseId) {
-        const license = await License.findById(subscription.licenseId);
-        if (license) {
-          license.licenseKey = licenseResult.licenseKey;
-          license.status = 'active';
-          await license.save();
-        }
+    // Keep license active (same key, just extend the period)
+    if (subscription.licenseId) {
+      const license = await License.findById(subscription.licenseId);
+      if (license) {
+        license.status = 'active';
+        await license.save();
       }
-      
-      // Update subscription dates for next month based on purchase day
-      const now = new Date();
-      subscription.currentPeriodStart = now;
-      
-      // Calculate next due date based on purchase day
-      const purchaseDay = subscription.purchaseDay || 10; // Default to 10th if not set
-      const nextMonth = now.getMonth() + 1;
-      const nextYear = nextMonth > 11 ? now.getFullYear() + 1 : now.getFullYear();
-      const actualNextMonth = nextMonth > 11 ? 0 : nextMonth;
-      
-      // Set due date to same day of next month
-      const nextDueDate = new Date(nextYear, actualNextMonth, purchaseDay);
-      
-      // Handle edge case: if purchase day is 31 and next month has fewer days
-      if (nextDueDate.getDate() !== purchaseDay) {
-        // Use last day of month
-        nextDueDate.setDate(0); // Goes to last day of previous month
-      }
-      
-      subscription.currentPeriodEnd = nextDueDate;
-      
-      // Calculate billing date (7 days before due date)
-      const nextBillingDate = new Date(nextDueDate);
-      nextBillingDate.setDate(nextBillingDate.getDate() - 7);
-      subscription.nextBillingDate = nextBillingDate;
-      
-      // Reset reminder flags
-      subscription.reminder7DaysSent = false;
-      subscription.reminder3DaysSent = false;
-      subscription.reminder1DaySent = false;
-      subscription.status = 'active';
-      
-      await subscription.save();
-      
-      // Send renewal confirmation email
-      await sendLicenseEmail(
-        subscription.userEmail,
-        licenseResult.licenseKey,
-        subscription.product,
-        subscription.amount,
-        subscription.ipAddress
-      );
-      
-      console.log(`✅ License renewed successfully for subscription ${subscription._id}`);
-    } else {
-      console.error(`❌ Failed to generate license for subscription ${subscription._id}`);
     }
+    
+    // Update subscription dates for next month based on purchase day
+    const now = new Date();
+    subscription.currentPeriodStart = now;
+    
+    // Calculate next due date based on purchase day
+    const purchaseDay = subscription.purchaseDay || 10; // Default to 10th if not set
+    const nextMonth = now.getMonth() + 1;
+    const nextYear = nextMonth > 11 ? now.getFullYear() + 1 : now.getFullYear();
+    const actualNextMonth = nextMonth > 11 ? 0 : nextMonth;
+    
+    // Set due date to same day of next month
+    const nextDueDate = new Date(nextYear, actualNextMonth, purchaseDay);
+    
+    // Handle edge case: if purchase day is 31 and next month has fewer days
+    if (nextDueDate.getDate() !== purchaseDay) {
+      // Use last day of month
+      nextDueDate.setDate(0); // Goes to last day of previous month
+    }
+    
+    subscription.currentPeriodEnd = nextDueDate;
+    
+    // Calculate billing date (7 days before due date)
+    const nextBillingDate = new Date(nextDueDate);
+    nextBillingDate.setDate(nextBillingDate.getDate() - 7);
+    subscription.nextBillingDate = nextBillingDate;
+    
+    // Reset reminder flags
+    subscription.reminder7DaysSent = false;
+    subscription.reminder3DaysSent = false;
+    subscription.reminder1DaySent = false;
+    subscription.status = 'active';
+    
+    await subscription.save();
+    
+    // Note: No email sent for renewal - customer already has their license key
+    console.log(`✅ Subscription renewed successfully for ${subscription._id}`);
   } catch (error) {
-    console.error(`❌ Error renewing license:`, error);
+    console.error(`❌ Error renewing subscription:`, error);
   }
 };
 

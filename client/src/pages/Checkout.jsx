@@ -7,20 +7,47 @@ const Checkout = () => {
   const navigate = useNavigate()
   const { cart, getTotalPrice } = useCart()
   const [email, setEmail] = useState('')
-  const [ipAddress, setIpAddress] = useState('')
+  const [licenseDetails, setLicenseDetails] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
+  // Generate license detail entries for each license in cart
   useEffect(() => {
     if (cart.length === 0) {
       navigate('/pricing')
+      return
     }
+
+    // Create an entry for each license (expanding quantities)
+    const details = []
+    cart.forEach((item) => {
+      for (let i = 0; i < item.quantity; i++) {
+        details.push({
+          id: `${item.id}-${i}`,
+          productId: item.id,
+          productName: item.name,
+          price: item.price,
+          ipAddress: '',
+          index: i + 1,
+          totalOfType: item.quantity
+        })
+      }
+    })
+    setLicenseDetails(details)
   }, [cart, navigate])
 
   // Validate IP address format (IPv4)
   const validateIP = (ip) => {
     const ipRegex = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/
     return ipRegex.test(ip)
+  }
+
+  const updateIpAddress = (licenseId, newIp) => {
+    setLicenseDetails(prev =>
+      prev.map(license =>
+        license.id === licenseId ? { ...license, ipAddress: newIp } : license
+      )
+    )
   }
 
   const handleCheckout = async (e) => {
@@ -34,23 +61,51 @@ const Checkout = () => {
       return
     }
 
-    if (!ipAddress) {
-      setError('Please enter your server IP address')
+    // Validate all IP addresses
+    const emptyIPs = licenseDetails.filter(l => !l.ipAddress.trim())
+    if (emptyIPs.length > 0) {
+      setError('Please enter an IP address for each license')
       setLoading(false)
       return
     }
 
-    if (!validateIP(ipAddress)) {
-      setError('Please enter a valid IPv4 address (e.g., 192.168.1.1)')
+    const invalidIPs = licenseDetails.filter(l => !validateIP(l.ipAddress.trim()))
+    if (invalidIPs.length > 0) {
+      const invalidNames = invalidIPs.map(l => `${l.productName} #${l.index}`).join(', ')
+      setError(`Invalid IP address format for: ${invalidNames}. Please use IPv4 format (e.g., 192.168.1.1)`)
+      setLoading(false)
+      return
+    }
+
+    // Check for duplicate IPs (each license should have a unique IP)
+    const ips = licenseDetails.map(l => l.ipAddress.trim())
+    const duplicates = ips.filter((ip, idx) => ips.indexOf(ip) !== idx)
+    if (duplicates.length > 0) {
+      setError('Each license must have a unique IP address. Duplicate IPs found: ' + [...new Set(duplicates)].join(', '))
       setLoading(false)
       return
     }
 
     try {
+      // Build items array with individual IPs for each license
+      const items = licenseDetails.map(license => ({
+        id: license.productId,
+        name: license.productName,
+        price: license.price,
+        quantity: 1,
+        ipAddress: license.ipAddress.trim()
+      }))
+
       const response = await api.post('/api/create-checkout-session', {
-        items: cart,
+        items: items,
         userEmail: email,
-        ipAddress: ipAddress.trim()
+        // Pass all license details for backend processing
+        licenseDetails: licenseDetails.map(l => ({
+          productId: l.productId,
+          productName: l.productName,
+          price: l.price,
+          ipAddress: l.ipAddress.trim()
+        }))
       })
 
       if (response.data.success && response.data.url) {
@@ -73,12 +128,18 @@ const Checkout = () => {
     }
   }
 
-  if (cart.length === 0) {
+  if (cart.length === 0 || licenseDetails.length === 0) {
     return null
   }
 
+  // Group licenses by product for display
+  const groupedByProduct = cart.map(item => ({
+    ...item,
+    licenses: licenseDetails.filter(l => l.productId === item.id)
+  }))
+
   return (
-    <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       <h1 className="text-4xl font-bold mb-8">Checkout</h1>
 
       <div className="bg-white rounded-lg shadow-md p-6 mb-6">
@@ -86,21 +147,22 @@ const Checkout = () => {
         {cart.map((item) => (
           <div key={item.id} className="flex justify-between py-2 border-b last:border-b-0">
             <span>{item.name} x {item.quantity}</span>
-            <span className="font-semibold">${(item.price * item.quantity).toFixed(2)}</span>
+            <span className="font-semibold">${(item.price * item.quantity).toFixed(2)}/mo</span>
           </div>
         ))}
         <div className="flex justify-between mt-4 pt-4 border-t">
           <span className="text-xl font-semibold">Total:</span>
-          <span className="text-2xl font-bold text-primary">${getTotalPrice().toFixed(2)}</span>
+          <span className="text-2xl font-bold text-primary">${getTotalPrice().toFixed(2)}/mo</span>
         </div>
+        <p className="text-sm text-gray-500 mt-2">All licenses are subscriptions that renew monthly</p>
       </div>
 
       <form onSubmit={handleCheckout} className="bg-white rounded-lg shadow-md p-6">
-        <h2 className="text-xl font-semibold mb-4">Payment Information</h2>
+        <h2 className="text-xl font-semibold mb-4">License Configuration</h2>
         
-        <div className="mb-4">
+        <div className="mb-6">
           <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
-            Email Address
+            Email Address <span className="text-red-500">*</span>
           </label>
           <input
             type="email"
@@ -112,27 +174,40 @@ const Checkout = () => {
             placeholder="your@email.com"
           />
           <p className="text-sm text-gray-500 mt-1">
-            Your license key will be sent to this email address
+            All license keys will be sent to this email address
           </p>
         </div>
 
-        <div className="mb-4">
-          <label htmlFor="ipAddress" className="block text-sm font-medium text-gray-700 mb-2">
-            Server IP Address <span className="text-red-500">*</span>
-          </label>
-          <input
-            type="text"
-            id="ipAddress"
-            value={ipAddress}
-            onChange={(e) => setIpAddress(e.target.value)}
-            required
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
-            placeholder="192.168.1.1"
-            pattern="^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$"
-          />
-          <p className="text-sm text-gray-500 mt-1">
-            Enter the public IPv4 address of the server where cPanel will be installed. This is required for license activation.
+        <div className="mb-6">
+          <h3 className="text-lg font-medium mb-3">Server IP Addresses</h3>
+          <p className="text-sm text-gray-600 mb-4">
+            Each license requires a unique IP address for the server where cPanel will be installed.
           </p>
+          
+          {groupedByProduct.map((product) => (
+            <div key={product.id} className="mb-6 last:mb-0">
+              <h4 className="font-medium text-primary mb-3">
+                {product.name} ({product.quantity} license{product.quantity > 1 ? 's' : ''})
+              </h4>
+              <div className="space-y-3">
+                {product.licenses.map((license) => (
+                  <div key={license.id} className="flex items-center gap-3">
+                    <label className="text-sm text-gray-600 w-24 flex-shrink-0">
+                      License #{license.index}:
+                    </label>
+                    <input
+                      type="text"
+                      value={license.ipAddress}
+                      onChange={(e) => updateIpAddress(license.id, e.target.value)}
+                      required
+                      className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+                      placeholder="e.g., 192.168.1.1"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
 
         {error && (
@@ -155,10 +230,36 @@ const Checkout = () => {
                 d="M5 21V9h3V7q0-1.671 1.165-2.835Q10.329 3 12 3t2.836 1.165T16 7v2h3v12zm7-4.5q.633 0 1.066-.434q.434-.433.434-1.066t-.434-1.066T12 13.5t-1.066.434Q10.5 14.367 10.5 15t.434 1.066q.433.434 1.066.434M9 9h6V7q0-1.25-.875-2.125T12 4t-2.125.875T9 7z"
               />
             </svg>
-            <p className="text-sm text-blue-800">
-              <strong>Secure Payment:</strong> You will be redirected to Stripe's secure checkout 
-              page to complete your payment. We accept all major credit cards.
-            </p>
+            <div className="text-sm text-blue-800">
+              <p className="font-semibold">Secure Payment & Monthly Subscription</p>
+              <p className="mt-1">
+                You will be redirected to Stripe's secure checkout page. Your subscription will automatically renew each month.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-6">
+          <div className="flex items-start space-x-3">
+            <svg 
+              xmlns="http://www.w3.org/2000/svg" 
+              width="24" 
+              height="24" 
+              viewBox="0 0 24 24" 
+              className="flex-shrink-0 mt-0.5 text-amber-700"
+            >
+              <path 
+                fill="currentColor" 
+                d="M1 21L12 2l11 19zm11-3q.425 0 .713-.288T13 17t-.288-.712T12 16t-.712.288T11 17t.288.713T12 18m-1-3h2v-5h-2z"
+              />
+            </svg>
+            <div className="text-sm text-amber-800">
+              <p className="font-semibold">Important: IP Address Binding</p>
+              <p className="mt-1">
+                Each license is bound to its specified IP address and can only be used on that server.
+                Make sure to enter the correct public IPv4 address for each server.
+              </p>
+            </div>
           </div>
         </div>
 
@@ -167,7 +268,7 @@ const Checkout = () => {
           disabled={loading}
           className="w-full bg-primary text-white py-3 px-6 rounded-lg font-semibold hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {loading ? 'Processing...' : 'Proceed to Payment'}
+          {loading ? 'Processing...' : `Subscribe - $${getTotalPrice().toFixed(2)}/mo`}
         </button>
       </form>
     </div>
@@ -175,4 +276,3 @@ const Checkout = () => {
 }
 
 export default Checkout
-

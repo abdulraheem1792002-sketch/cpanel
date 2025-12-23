@@ -22,21 +22,54 @@ const createTransporter = () => {
 };
 
 /**
- * Send license confirmation email
+ * Send consolidated email with multiple licenses
  * @param {string} userEmail - User's email address
- * @param {string} licenseKey - Generated license key
- * @param {string} product - Product type ('admin' or 'pro')
- * @param {number} amount - Amount paid
- * @param {string} ipAddress - IP address the license is bound to
+ * @param {Array} licenses - Array of license objects {productId, productName, licenseKey, ipAddress, price}
+ * @param {number} totalAmount - Total amount paid
+ * @param {boolean} isRenewal - Whether this is a renewal email
  */
-export const sendLicenseEmail = async (userEmail, licenseKey, product, amount, ipAddress) => {
+export const sendMultipleLicensesEmail = async (userEmail, licenses, totalAmount, isRenewal = false) => {
   const transporter = createTransporter();
 
-  const productName = product === 'admin' ? 'Admin' : 'Pro';
+  const licenseCount = licenses.length;
+  const subject = isRenewal 
+    ? `Your cPanel License${licenseCount > 1 ? 's' : ''} Renewed - License Pal`
+    : `Your cPanel License${licenseCount > 1 ? 's' : ''} - License Pal`;
+
+  const headerText = isRenewal
+    ? `Your cPanel license${licenseCount > 1 ? 's have' : ' has'} been renewed successfully.`
+    : `Thank you for your purchase! Your cPanel license${licenseCount > 1 ? 's have' : ' has'} been generated successfully.`;
+
+  // Generate license rows for HTML email
+  const licenseRowsHtml = licenses.map((license, index) => `
+    <div style="background: white; border: 2px solid #ff6b35; padding: 15px; margin: 15px 0; border-radius: 5px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 10px;">
+        <span style="font-weight: bold; color: #333;">License ${index + 1}: ${license.productName}</span>
+        <span style="color: #666;">$${(license.price || 0).toFixed(2)}/mo</span>
+      </div>
+      <div style="margin: 10px 0;">
+        <p style="margin: 5px 0; color: #666; font-size: 14px;"><strong>License Key:</strong></p>
+        <p style="font-size: 16px; font-weight: bold; color: #ff6b35; letter-spacing: 1px; background: #fff5f0; padding: 10px; border-radius: 4px; word-break: break-all;">${license.licenseKey}</p>
+      </div>
+      <div style="margin: 10px 0;">
+        <p style="margin: 5px 0; color: #666; font-size: 14px;"><strong>Bound IP Address:</strong></p>
+        <p style="font-size: 14px; font-weight: bold; color: #333; background: #f5f5f5; padding: 8px; border-radius: 4px;">${license.ipAddress}</p>
+      </div>
+    </div>
+  `).join('');
+
+  // Generate license rows for plain text email
+  const licenseRowsText = licenses.map((license, index) => `
+License ${index + 1}: ${license.productName}
+  License Key: ${license.licenseKey}
+  Bound IP Address: ${license.ipAddress}
+  Price: $${(license.price || 0).toFixed(2)}/mo
+`).join('\n');
+
   const emailContent = {
     from: `"License Pal" <${process.env.EMAIL_USER || 'info@licensepal.co'}>`,
     to: userEmail,
-    subject: 'Your cPanel License - License Pal',
+    subject: subject,
     html: `
       <!DOCTYPE html>
       <html>
@@ -46,8 +79,6 @@ export const sendLicenseEmail = async (userEmail, licenseKey, product, amount, i
           .container { max-width: 600px; margin: 0 auto; padding: 20px; }
           .header { background: #ff6b35; color: white; padding: 20px; text-align: center; border-radius: 5px 5px 0 0; }
           .content { background: #f9f9f9; padding: 30px; border-radius: 0 0 5px 5px; }
-          .license-box { background: white; border: 2px solid #ff6b35; padding: 15px; margin: 20px 0; border-radius: 5px; text-align: center; }
-          .license-key { font-size: 18px; font-weight: bold; color: #ff6b35; letter-spacing: 2px; }
           .footer { text-align: center; margin-top: 20px; color: #666; font-size: 12px; }
         </style>
       </head>
@@ -57,23 +88,24 @@ export const sendLicenseEmail = async (userEmail, licenseKey, product, amount, i
             <h1>License Pal</h1>
           </div>
           <div class="content">
-            <h2>Thank you for your purchase!</h2>
-            <p>Your cPanel ${productName} license has been generated successfully.</p>
+            <h2>${isRenewal ? 'License Renewal Confirmation' : 'Thank you for your purchase!'}</h2>
+            <p>${headerText}</p>
             
-            <div class="license-box">
-              <p><strong>License Key:</strong></p>
-              <p class="license-key">${licenseKey}</p>
+            <div style="background: #e8f5e9; border-left: 4px solid #4caf50; padding: 12px; margin: 20px 0; border-radius: 4px;">
+              <p style="margin: 0;"><strong>📦 Order Summary:</strong> ${licenseCount} license${licenseCount > 1 ? 's' : ''}</p>
+              <p style="margin: 5px 0 0 0;"><strong>💰 Total:</strong> $${totalAmount.toFixed(2)}/month (auto-renews monthly)</p>
             </div>
             
-            <p><strong>Product:</strong> ${productName} License</p>
-            <p><strong>Amount Paid:</strong> $${amount.toFixed(2)}</p>
-            <p><strong>Bound IP Address:</strong> ${ipAddress || 'Not specified'}</p>
+            ${licenseRowsHtml}
             
             <div style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 12px; margin: 20px 0; border-radius: 4px;">
-              <p style="margin: 0;"><strong>⚠️ Important:</strong> This license is bound to the IP address <strong>${ipAddress || 'N/A'}</strong>. It can only be used on the server with this IP address.</p>
+              <p style="margin: 0;"><strong>⚠️ Important:</strong></p>
+              <ul style="margin: 10px 0 0 0; padding-left: 20px;">
+                <li>Each license is bound to its specified IP address and can only be used on that server.</li>
+                <li>Your subscription will automatically renew each month.</li>
+                <li>Please save these license keys in a secure location.</li>
+              </ul>
             </div>
-            
-            <p>Please save this license key in a secure location. You can use it to activate your cPanel license on the server with IP address ${ipAddress || 'specified during checkout'}.</p>
             
             <p>If you have any questions, please contact our support team.</p>
             
@@ -86,20 +118,24 @@ export const sendLicenseEmail = async (userEmail, licenseKey, product, amount, i
       </html>
     `,
     text: `
-      Thank you for your purchase!
-      
-      Your cPanel ${productName} license has been generated successfully.
-      
-      License Key: ${licenseKey}
-      Product: ${productName} License
-      Amount Paid: $${amount.toFixed(2)}
-      Bound IP Address: ${ipAddress || 'Not specified'}
-      
-      IMPORTANT: This license is bound to IP address ${ipAddress || 'N/A'}. It can only be used on the server with this IP address.
-      
-      Please save this license key in a secure location.
-      
-      © ${new Date().getFullYear()} License Pal. All rights reserved.
+${isRenewal ? 'License Renewal Confirmation' : 'Thank you for your purchase!'}
+
+${headerText}
+
+Order Summary: ${licenseCount} license${licenseCount > 1 ? 's' : ''}
+Total: $${totalAmount.toFixed(2)}/month (auto-renews monthly)
+
+YOUR LICENSES:
+${licenseRowsText}
+
+IMPORTANT:
+- Each license is bound to its specified IP address and can only be used on that server.
+- Your subscription will automatically renew each month.
+- Please save these license keys in a secure location.
+
+If you have any questions, please contact our support team.
+
+© ${new Date().getFullYear()} License Pal. All rights reserved.
     `
   };
 
@@ -117,11 +153,36 @@ export const sendLicenseEmail = async (userEmail, licenseKey, product, amount, i
   } else {
     // Log email content to console if email service is not configured
     console.log('📧 Email would be sent to:', userEmail);
-    console.log('📧 License Key:', licenseKey);
-    console.log('📧 Product:', productName);
-    console.log('📧 Amount:', `$${amount.toFixed(2)}`);
+    console.log('📧 Licenses:');
+    licenses.forEach((lic, idx) => {
+      console.log(`   ${idx + 1}. ${lic.productName}: ${lic.licenseKey} (IP: ${lic.ipAddress})`);
+    });
+    console.log('📧 Total:', `$${totalAmount.toFixed(2)}/mo`);
     return { success: true, messageId: 'console-log' };
   }
+};
+
+/**
+ * Send license confirmation email (single license - kept for backward compatibility)
+ * @param {string} userEmail - User's email address
+ * @param {string} licenseKey - Generated license key
+ * @param {string} product - Product type ('admin' or 'pro')
+ * @param {number} amount - Amount paid
+ * @param {string} ipAddress - IP address the license is bound to
+ */
+export const sendLicenseEmail = async (userEmail, licenseKey, product, amount, ipAddress) => {
+  // Use the new consolidated email function with a single license
+  return sendMultipleLicensesEmail(
+    userEmail,
+    [{
+      productId: product,
+      productName: product === 'admin' ? 'Admin' : 'Pro',
+      licenseKey: licenseKey,
+      ipAddress: ipAddress,
+      price: amount
+    }],
+    amount
+  );
 };
 
 /**
@@ -465,4 +526,3 @@ export const sendCancellationWarningEmail = async (userEmail, product, nextBilli
     return { success: true, messageId: 'console-log' };
   }
 };
-

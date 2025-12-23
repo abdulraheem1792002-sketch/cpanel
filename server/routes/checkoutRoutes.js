@@ -49,7 +49,7 @@ router.post('/create-checkout-session', async (req, res) => {
       });
     }
 
-    const { items, userEmail, ipAddress, paymentMethod, isSubscription } = req.body;
+    const { items, userEmail, licenseDetails } = req.body;
 
     if (!items || items.length === 0) {
       return res.status(400).json({
@@ -68,44 +68,78 @@ router.post('/create-checkout-session', async (req, res) => {
     // Normalize email to lowercase for consistency
     const normalizedEmail = userEmail.toLowerCase().trim();
 
-    // Validate IP address format (IPv4)
+    // Validate license details (each license must have its own IP)
     const ipRegex = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
-    if (!ipAddress || !ipAddress.trim()) {
+    
+    // Use licenseDetails if provided (new format with individual IPs), otherwise fall back to items
+    const licensesToProcess = licenseDetails || items;
+    
+    if (!licensesToProcess || licensesToProcess.length === 0) {
       return res.status(400).json({
         success: false,
-        message: 'Server IP address is required'
+        message: 'No license details provided'
       });
     }
 
-    if (!ipRegex.test(ipAddress.trim())) {
+    // Validate each license has a valid IP
+    for (let i = 0; i < licensesToProcess.length; i++) {
+      const license = licensesToProcess[i];
+      const ip = license.ipAddress?.trim();
+      
+      if (!ip) {
+        return res.status(400).json({
+          success: false,
+          message: `IP address is required for license ${i + 1} (${license.productName || license.name || license.productId || license.id})`
+        });
+      }
+      
+      if (!ipRegex.test(ip)) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid IP address format for license ${i + 1}. Please use IPv4 format (e.g., 192.168.1.1)`
+        });
+      }
+    }
+
+    // Check for duplicate IPs
+    const ips = licensesToProcess.map(l => l.ipAddress?.trim());
+    const duplicateIps = ips.filter((ip, idx) => ips.indexOf(ip) !== idx);
+    if (duplicateIps.length > 0) {
       return res.status(400).json({
         success: false,
-        message: 'Please enter a valid IPv4 address (e.g., 192.168.1.1)'
+        message: `Each license must have a unique IP address. Duplicate IPs found: ${[...new Set(duplicateIps)].join(', ')}`
       });
     }
 
-    // Create line items for Stripe
-    const lineItems = items.map(item => {
-      if (!item.price || item.price <= 0) {
-        throw new Error(`Invalid price for item: ${item.name || item.id}`);
+    // Create line items for Stripe - each license is a separate subscription item
+    // All licenses are monthly subscriptions
+    const lineItems = licensesToProcess.map((license, index) => {
+      const price = license.price;
+      const name = license.productName || license.name || license.productId || license.id;
+      
+      if (!price || price <= 0) {
+        throw new Error(`Invalid price for license: ${name}`);
       }
       
       return {
         price_data: {
           currency: 'usd',
           product_data: {
-            name: `${item.name || item.id} License`,
-            description: item.description || item.accountLimit || `${item.name || item.id} cPanel License`
+            name: `${name} License`,
+            description: `cPanel ${name} License - IP: ${license.ipAddress?.trim()}`,
+            metadata: {
+              ip_address: license.ipAddress?.trim(),
+              license_index: index.toString()
+            }
           },
-          unit_amount: Math.round(item.price * 100) // Convert to cents
+          recurring: {
+            interval: 'month'
+          },
+          unit_amount: Math.round(price * 100) // Convert to cents
         },
-        quantity: item.quantity || 1
+        quantity: 1
       };
     });
-
-    // Determine if this is a subscription or one-time payment
-    const isSub = isSubscription === true || isSubscription === 'true';
-    const paymentPref = paymentMethod || 'automatic'; // 'automatic' or 'manual'
 
     // Create Stripe checkout session
     // Normalize FRONTEND_URL to prevent double slashes
@@ -113,62 +147,54 @@ router.post('/create-checkout-session', async (req, res) => {
     
     const sessionConfig = {
       payment_method_types: ['card'],
+      mode: 'subscription', // All licenses are subscriptions
       line_items: lineItems,
       customer_email: normalizedEmail,
       success_url: `${frontendUrl}/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${frontendUrl}/checkout`,
+      subscription_data: {
+        metadata: {
+          userEmail: normalizedEmail,
+          licenseDetails: JSON.stringify(licensesToProcess.map(l => ({
+            productId: l.productId || l.id,
+            productName: l.productName || l.name,
+            price: l.price,
+            ipAddress: l.ipAddress?.trim()
+          })))
+        }
+      },
       metadata: {
         userEmail: normalizedEmail,
-        ipAddress: ipAddress.trim(),
-        items: JSON.stringify(items),
-        paymentMethod: paymentPref,
-        isSubscription: isSub.toString()
+        licenseCount: licensesToProcess.length.toString(),
+        licenseDetails: JSON.stringify(licensesToProcess.map(l => ({
+          productId: l.productId || l.id,
+          productName: l.productName || l.name,
+          price: l.price,
+          ipAddress: l.ipAddress?.trim()
+        })))
       }
     };
 
-    if (isSub && paymentPref === 'automatic') {
-      // Create subscription with automatic renewal
-      sessionConfig.mode = 'subscription';
-      sessionConfig.subscription_data = {
-        metadata: {
-          userEmail: normalizedEmail,
-          ipAddress: ipAddress.trim(),
-          items: JSON.stringify(items)
-        }
-      };
-      // Set billing cycle to monthly
-      sessionConfig.line_items = items.map(item => ({
-        price_data: {
-          currency: 'usd',
-          product_data: {
-            name: `${item.name || item.id} License`,
-            description: item.description || item.accountLimit || `${item.name || item.id} cPanel License (Monthly Subscription)`
-          },
-          recurring: {
-            interval: 'month'
-          },
-          unit_amount: Math.round(item.price * 100)
-        },
-        quantity: item.quantity || 1
-      }));
-    } else {
-      // One-time payment (for manual subscriptions or one-time purchases)
-      sessionConfig.mode = 'payment';
-    }
-
     const session = await stripe.checkout.sessions.create(sessionConfig);
 
-    // Create order records
-    for (const item of items) {
+    // Create order records - one for each license with its specific IP
+    for (let i = 0; i < licensesToProcess.length; i++) {
+      const license = licensesToProcess[i];
       await Order.create({
         userEmail: normalizedEmail,
-        product: item.id,
-        amount: item.price * (item.quantity || 1),
+        product: license.productId || license.id,
+        amount: license.price,
         paymentStatus: 'pending',
         stripeSessionId: session.id,
-        ipAddress: ipAddress.trim()
+        ipAddress: license.ipAddress?.trim(),
+        licenseIndex: i // Track which license this order is for
       });
     }
+
+    console.log(`✅ Created checkout session ${session.id} for ${licensesToProcess.length} license(s)`);
+    licensesToProcess.forEach((l, i) => {
+      console.log(`   License ${i + 1}: ${l.productName || l.name || l.productId || l.id} - IP: ${l.ipAddress?.trim()}`);
+    });
 
     res.json({
       success: true,
@@ -201,4 +227,3 @@ router.post('/create-checkout-session', async (req, res) => {
 });
 
 export default router;
-

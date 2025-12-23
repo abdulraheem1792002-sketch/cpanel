@@ -72,30 +72,6 @@ const AdminUsers = () => {
     }
   }
 
-  const handleDeleteUser = async (userId) => {
-    if (!window.confirm('Are you sure you want to delete this user? This action cannot be undone.')) {
-      return
-    }
-
-    try {
-      const token = localStorage.getItem('token')
-      const response = await api.delete(`/api/admin/users/${userId}`, {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
-      })
-
-      if (response.data.success) {
-        fetchUsers()
-      } else {
-        alert('Failed to delete user')
-      }
-    } catch (err) {
-      console.error('Error deleting user:', err)
-      alert(err.response?.data?.message || 'Error deleting user')
-    }
-  }
-
   const handleViewDetails = async (userId) => {
     try {
       const token = localStorage.getItem('token')
@@ -224,20 +200,12 @@ const AdminUsers = () => {
                           View
                         </button>
                         {user.role !== 'admin' && (
-                          <>
-                            <button
-                              onClick={() => handleRoleChange(user.id, user.role === 'admin' ? 'user' : 'admin')}
-                              className="text-yellow-600 hover:text-yellow-900"
-                            >
-                              {user.role === 'admin' ? 'Remove Admin' : 'Make Admin'}
-                            </button>
-                            <button
-                              onClick={() => handleDeleteUser(user.id)}
-                              className="text-red-600 hover:text-red-900"
-                            >
-                              Delete
-                            </button>
-                          </>
+                          <button
+                            onClick={() => handleRoleChange(user.id, 'admin')}
+                            className="text-yellow-600 hover:text-yellow-900"
+                          >
+                            Make Admin
+                          </button>
                         )}
                       </td>
                     </tr>
