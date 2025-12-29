@@ -12,12 +12,12 @@ export const useCart = () => {
 
 export const CartProvider = ({ children }) => {
   const [cart, setCart] = useState(() => {
-    const savedCart = localStorage.getItem('licensePalCart')
+    const savedCart = localStorage.getItem('cpanelforlessCart')
     return savedCart ? JSON.parse(savedCart) : []
   })
 
   useEffect(() => {
-    localStorage.setItem('licensePalCart', JSON.stringify(cart))
+    localStorage.setItem('cpanelforlessCart', JSON.stringify(cart))
   }, [cart])
 
   const addToCart = (product) => {

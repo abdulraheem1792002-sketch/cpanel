@@ -2,6 +2,7 @@ import express from 'express';
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 import { authenticate } from '../middleware/auth.js';
+import { generateVerificationToken, sendVerificationEmail } from '../services/emailService.js';
 
 const router = express.Router();
 
@@ -111,32 +112,159 @@ router.post('/signup', async (req, res) => {
       });
     }
 
-    // Create user
+    // Generate verification token
+    const verificationToken = generateVerificationToken();
+    const tokenExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
+
+    // Create user with verification token
     const user = await User.create({
       email: email.toLowerCase(),
       password,
-      name: name || email.split('@')[0]
+      name: name || email.split('@')[0],
+      emailVerificationToken: verificationToken,
+      emailVerificationTokenExpiry: tokenExpiry,
+      emailVerified: false
     });
 
-    // Generate token
-    const token = generateToken(user._id);
+    // Send verification email
+    await sendVerificationEmail(user.email, verificationToken, user.name);
 
     res.status(201).json({
       success: true,
-      message: 'User created successfully',
-      token,
-      user: {
-        id: user._id,
-        email: user.email,
-        name: user.name,
-        role: user.role
-      }
+      message: 'Account created! Please check your email to verify your account.',
+      requiresVerification: true
     });
   } catch (error) {
     console.error('Signup error:', error);
     res.status(500).json({
       success: false,
       message: 'Error creating user',
+      error: error.message
+    });
+  }
+});
+
+// POST /api/auth/verify-email
+router.post('/verify-email', async (req, res) => {
+  try {
+    const { token, email } = req.body;
+
+    if (!token || !email) {
+      return res.status(400).json({
+        success: false,
+        message: 'Verification token and email are required'
+      });
+    }
+
+    // Find user by email and token
+    const user = await User.findOne({
+      email: email.toLowerCase(),
+      emailVerificationToken: token
+    });
+
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid verification link. Please request a new one.'
+      });
+    }
+
+    // Check if token has expired
+    if (user.emailVerificationTokenExpiry && new Date() > user.emailVerificationTokenExpiry) {
+      return res.status(400).json({
+        success: false,
+        message: 'Verification link has expired. Please request a new one.'
+      });
+    }
+
+    // Check if already verified
+    if (user.emailVerified) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email is already verified. Please log in.'
+      });
+    }
+
+    // Mark email as verified
+    user.emailVerified = true;
+    user.emailVerificationToken = null;
+    user.emailVerificationTokenExpiry = null;
+    await user.save();
+
+    // Generate token for auto-login
+    const authToken = generateToken(user._id);
+
+    res.json({
+      success: true,
+      message: 'Email verified successfully! You can now log in.',
+      token: authToken,
+      user: {
+        id: user._id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        emailVerified: true
+      }
+    });
+  } catch (error) {
+    console.error('Email verification error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error verifying email',
+      error: error.message
+    });
+  }
+});
+
+// POST /api/auth/resend-verification
+router.post('/resend-verification', async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email is required'
+      });
+    }
+
+    const user = await User.findOne({ email: email.toLowerCase() });
+
+    if (!user) {
+      // Don't reveal if email exists or not for security
+      return res.json({
+        success: true,
+        message: 'If an account exists with this email, a verification link will be sent.'
+      });
+    }
+
+    if (user.emailVerified) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email is already verified. Please log in.'
+      });
+    }
+
+    // Generate new verification token
+    const verificationToken = generateVerificationToken();
+    const tokenExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
+
+    user.emailVerificationToken = verificationToken;
+    user.emailVerificationTokenExpiry = tokenExpiry;
+    await user.save();
+
+    // Send verification email
+    await sendVerificationEmail(user.email, verificationToken, user.name);
+
+    res.json({
+      success: true,
+      message: 'Verification email sent! Please check your inbox.'
+    });
+  } catch (error) {
+    console.error('Resend verification error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error sending verification email',
       error: error.message
     });
   }
@@ -181,6 +309,16 @@ router.post('/login', async (req, res) => {
       return res.status(401).json({
         success: false,
         message: 'Invalid email or password'
+      });
+    }
+
+    // Check if email is verified
+    if (!user.emailVerified) {
+      return res.status(403).json({
+        success: false,
+        message: 'Please verify your email before logging in.',
+        requiresVerification: true,
+        email: user.email
       });
     }
 

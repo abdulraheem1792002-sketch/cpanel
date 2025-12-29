@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import crypto from 'crypto';
 
 /**
  * Create email transporter
@@ -33,8 +34,8 @@ export const sendMultipleLicensesEmail = async (userEmail, licenses, totalAmount
 
   const licenseCount = licenses.length;
   const subject = isRenewal 
-    ? `Your cPanel License${licenseCount > 1 ? 's' : ''} Renewed - License Pal`
-    : `Your cPanel License${licenseCount > 1 ? 's' : ''} - License Pal`;
+    ? `Your cPanel License${licenseCount > 1 ? 's' : ''} Renewed - Cpanelforless`
+    : `Your cPanel License${licenseCount > 1 ? 's' : ''} - Cpanelforless`;
 
   const headerText = isRenewal
     ? `Your cPanel license${licenseCount > 1 ? 's have' : ' has'} been renewed successfully.`
@@ -67,7 +68,7 @@ License ${index + 1}: ${license.productName}
 `).join('\n');
 
   const emailContent = {
-    from: `"License Pal" <${process.env.EMAIL_USER || 'info@licensepal.co'}>`,
+    from: `"Cpanelforless" <${process.env.EMAIL_USER || 'info@cpanelforless.com'}>`,
     to: userEmail,
     subject: subject,
     html: `
@@ -85,7 +86,7 @@ License ${index + 1}: ${license.productName}
       <body>
         <div class="container">
           <div class="header">
-            <h1>License Pal</h1>
+            <h1>Cpanelforless</h1>
           </div>
           <div class="content">
             <h2>${isRenewal ? 'License Renewal Confirmation' : 'Thank you for your purchase!'}</h2>
@@ -110,7 +111,7 @@ License ${index + 1}: ${license.productName}
             <p>If you have any questions, please contact our support team.</p>
             
             <div class="footer">
-              <p>© ${new Date().getFullYear()} License Pal. All rights reserved.</p>
+              <p>© ${new Date().getFullYear()} Cpanelforless. All rights reserved.</p>
             </div>
           </div>
         </div>
@@ -135,7 +136,7 @@ IMPORTANT:
 
 If you have any questions, please contact our support team.
 
-© ${new Date().getFullYear()} License Pal. All rights reserved.
+© ${new Date().getFullYear()} Cpanelforless. All rights reserved.
     `
   };
 
@@ -199,7 +200,7 @@ export const sendRenewalReminderEmail = async (userEmail, product, nextBillingDa
   const daysUntilRenewal = Math.ceil((nextBillingDate - new Date()) / (1000 * 60 * 60 * 24));
 
   const emailContent = {
-    from: `"License Pal" <${process.env.EMAIL_USER || 'info@licensepal.co'}>`,
+    from: `"Cpanelforless" <${process.env.EMAIL_USER || 'info@cpanelforless.com'}>`,
     to: userEmail,
     subject: `Your cPanel License Renewal - ${daysUntilRenewal} Days Remaining`,
     html: `
@@ -220,7 +221,7 @@ export const sendRenewalReminderEmail = async (userEmail, product, nextBillingDa
       <body>
         <div class="container">
           <div class="header">
-            <h1>License Pal</h1>
+            <h1>Cpanelforless</h1>
           </div>
           <div class="content">
             <h2>License Renewal Reminder</h2>
@@ -252,7 +253,7 @@ export const sendRenewalReminderEmail = async (userEmail, product, nextBillingDa
             <p>If you have any questions or need to update your payment method, please contact our support team.</p>
             
             <div class="footer">
-              <p>© ${new Date().getFullYear()} License Pal. All rights reserved.</p>
+              <p>© ${new Date().getFullYear()} Cpanelforless. All rights reserved.</p>
             </div>
           </div>
         </div>
@@ -279,7 +280,7 @@ export const sendRenewalReminderEmail = async (userEmail, product, nextBillingDa
       
       If you have any questions, please contact our support team.
       
-      © ${new Date().getFullYear()} License Pal. All rights reserved.
+      © ${new Date().getFullYear()} Cpanelforless. All rights reserved.
     `
   };
 
@@ -312,7 +313,7 @@ export const sendRenewalWarningEmail = async (userEmail, product, nextBillingDat
   const productName = product === 'admin' ? 'Admin' : 'Pro';
 
   const emailContent = {
-    from: `"License Pal" <${process.env.EMAIL_USER || 'info@licensepal.co'}>`,
+    from: `"Cpanelforless" <${process.env.EMAIL_USER || 'info@cpanelforless.com'}>`,
     to: userEmail,
     subject: `⚠️ Important: Your License Renews in 3 Days`,
     html: `
@@ -332,7 +333,7 @@ export const sendRenewalWarningEmail = async (userEmail, product, nextBillingDat
       <body>
         <div class="container">
           <div class="header">
-            <h1>License Pal</h1>
+            <h1>Cpanelforless</h1>
           </div>
           <div class="content">
             <h2>⚠️ Renewal Reminder - 3 Days Left</h2>
@@ -364,7 +365,7 @@ export const sendRenewalWarningEmail = async (userEmail, product, nextBillingDat
             <p>If you have any questions, please contact our support team immediately.</p>
             
             <div class="footer">
-              <p>© ${new Date().getFullYear()} License Pal. All rights reserved.</p>
+              <p>© ${new Date().getFullYear()} Cpanelforless. All rights reserved.</p>
             </div>
           </div>
         </div>
@@ -391,7 +392,7 @@ export const sendRenewalWarningEmail = async (userEmail, product, nextBillingDat
       
       If you have any questions, please contact our support team immediately.
       
-      © ${new Date().getFullYear()} License Pal. All rights reserved.
+      © ${new Date().getFullYear()} Cpanelforless. All rights reserved.
     `
   };
 
@@ -423,7 +424,7 @@ export const sendCancellationWarningEmail = async (userEmail, product, nextBilli
   const productName = product === 'admin' ? 'Admin' : 'Pro';
 
   const emailContent = {
-    from: `"License Pal" <${process.env.EMAIL_USER || 'info@licensepal.co'}>`,
+    from: `"Cpanelforless" <${process.env.EMAIL_USER || 'info@cpanelforless.com'}>`,
     to: userEmail,
     subject: `🚨 URGENT: Your License Will Be Cancelled Tomorrow`,
     html: `
@@ -477,7 +478,7 @@ export const sendCancellationWarningEmail = async (userEmail, product, nextBilli
             <p>If you have any questions, please contact our support team immediately.</p>
             
             <div class="footer">
-              <p>© ${new Date().getFullYear()} License Pal. All rights reserved.</p>
+              <p>© ${new Date().getFullYear()} Cpanelforless. All rights reserved.</p>
             </div>
           </div>
         </div>
@@ -508,7 +509,7 @@ export const sendCancellationWarningEmail = async (userEmail, product, nextBilli
       
       If you have any questions, please contact our support team immediately.
       
-      © ${new Date().getFullYear()} License Pal. All rights reserved.
+      © ${new Date().getFullYear()} Cpanelforless. All rights reserved.
     `
   };
 
@@ -523,6 +524,103 @@ export const sendCancellationWarningEmail = async (userEmail, product, nextBilli
     }
   } else {
     console.log('📧 Cancellation warning would be sent to:', userEmail);
+    return { success: true, messageId: 'console-log' };
+  }
+};
+
+/**
+ * Generate email verification token
+ * @returns {string} A random verification token
+ */
+export const generateVerificationToken = () => {
+  return crypto.randomBytes(32).toString('hex');
+};
+
+/**
+ * Send email verification email
+ * @param {string} userEmail - User's email address
+ * @param {string} verificationToken - The verification token
+ * @param {string} userName - User's name (optional)
+ */
+export const sendVerificationEmail = async (userEmail, verificationToken, userName = '') => {
+  const transporter = createTransporter();
+  const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+  const verificationLink = `${frontendUrl}/verify-email?token=${verificationToken}&email=${encodeURIComponent(userEmail)}`;
+
+  const emailContent = {
+    from: `"Cpanelforless" <${process.env.EMAIL_USER || 'info@cpanelforless.com'}>`,
+    to: userEmail,
+    subject: 'Verify Your Email - Cpanelforless',
+    html: `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <style>
+          body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+          .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+          .header { background: #ff6b35; color: white; padding: 20px; text-align: center; border-radius: 5px 5px 0 0; }
+          .content { background: #f9f9f9; padding: 30px; border-radius: 0 0 5px 5px; }
+          .button { display: inline-block; padding: 14px 28px; background: #ff6b35; color: white; text-decoration: none; border-radius: 5px; margin: 20px 0; font-weight: bold; }
+          .footer { text-align: center; margin-top: 20px; color: #666; font-size: 12px; }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <div class="header">
+            <h1>Cpanelforless</h1>
+          </div>
+          <div class="content">
+            <h2>Welcome${userName ? ', ' + userName : ''}!</h2>
+            <p>Thank you for signing up with Cpanelforless. Please verify your email address to complete your registration.</p>
+            
+            <p style="text-align: center;">
+              <a href="${verificationLink}" class="button">Verify Email Address</a>
+            </p>
+            
+            <p style="color: #666; font-size: 14px;">Or copy and paste this link into your browser:</p>
+            <p style="word-break: break-all; background: #eee; padding: 10px; border-radius: 4px; font-size: 12px;">
+              ${verificationLink}
+            </p>
+            
+            <div style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 12px; margin: 20px 0; border-radius: 4px;">
+              <p style="margin: 0;"><strong>⚠️ Important:</strong></p>
+              <p style="margin: 5px 0 0 0;">This verification link will expire in 24 hours. If you didn't create an account with us, please ignore this email.</p>
+            </div>
+            
+            <div class="footer">
+              <p>© ${new Date().getFullYear()} Cpanelforless. All rights reserved.</p>
+            </div>
+          </div>
+        </div>
+      </body>
+      </html>
+    `,
+    text: `
+Welcome${userName ? ', ' + userName : ''}!
+
+Thank you for signing up with Cpanelforless. Please verify your email address to complete your registration.
+
+Click the link below to verify your email:
+${verificationLink}
+
+This verification link will expire in 24 hours. If you didn't create an account with us, please ignore this email.
+
+© ${new Date().getFullYear()} Cpanelforless. All rights reserved.
+    `
+  };
+
+  if (transporter) {
+    try {
+      const info = await transporter.sendMail(emailContent);
+      console.log('✅ Verification email sent:', info.messageId);
+      return { success: true, messageId: info.messageId };
+    } catch (error) {
+      console.error('❌ Verification email failed:', error);
+      return { success: false, error: error.message };
+    }
+  } else {
+    console.log('📧 Verification email would be sent to:', userEmail);
+    console.log('📧 Verification link:', verificationLink);
     return { success: true, messageId: 'console-log' };
   }
 };

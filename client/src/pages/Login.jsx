@@ -7,7 +7,11 @@ const Login = () => {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const { login } = useAuth()
+  const [showVerificationPrompt, setShowVerificationPrompt] = useState(false)
+  const [verificationEmail, setVerificationEmail] = useState('')
+  const [resendLoading, setResendLoading] = useState(false)
+  const [resendMessage, setResendMessage] = useState('')
+  const { login, resendVerification } = useAuth()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   
@@ -17,6 +21,8 @@ const Login = () => {
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
+    setShowVerificationPrompt(false)
+    setResendMessage('')
     setLoading(true)
 
     const result = await login(email, password)
@@ -35,10 +41,26 @@ const Login = () => {
         }
       }
     } else {
+      if (result.requiresVerification) {
+        setShowVerificationPrompt(true)
+        setVerificationEmail(result.email || email)
+      }
       setError(result.message || 'Login failed. Please try again.')
     }
 
     setLoading(false)
+  }
+
+  const handleResendVerification = async () => {
+    setResendLoading(true)
+    setResendMessage('')
+    const result = await resendVerification(verificationEmail)
+    if (result.success) {
+      setResendMessage('Verification email sent! Please check your inbox.')
+    } else {
+      setResendMessage(result.message || 'Failed to resend. Please try again.')
+    }
+    setResendLoading(false)
   }
 
   return (
@@ -69,6 +91,26 @@ const Login = () => {
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded">
               {error}
+            </div>
+          )}
+          {showVerificationPrompt && (
+            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+              <p className="text-sm text-yellow-800 mb-3">
+                Your email hasn't been verified yet. Please check your inbox for the verification link.
+              </p>
+              {resendMessage && (
+                <p className={`text-sm mb-2 ${resendMessage.includes('sent') ? 'text-green-700' : 'text-red-700'}`}>
+                  {resendMessage}
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={handleResendVerification}
+                disabled={resendLoading}
+                className="text-sm text-primary hover:text-primary/80 font-medium disabled:opacity-50"
+              >
+                {resendLoading ? 'Sending...' : 'Resend verification email'}
+              </button>
             </div>
           )}
           <div className="rounded-md shadow-sm -space-y-px">

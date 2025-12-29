@@ -114,7 +114,7 @@ app.use('/api/webhook', webhookRoutes);
 // Root route
 app.get('/', (req, res) => {
   res.json({ 
-    message: 'License Pal API Server',
+    message: 'Cpanelforless API Server',
     status: 'Running',
     version: '1.0.0',
     endpoints: {
@@ -133,7 +133,7 @@ app.get('/', (req, res) => {
 
 // Health check
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'OK', message: 'License Pal API is running' });
+  res.json({ status: 'OK', message: 'Cpanelforless API is running' });
 });
 
 // MongoDB Connection

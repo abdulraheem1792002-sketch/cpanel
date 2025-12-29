@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useCart } from '../context/CartContext'
 import { useAuth } from '../context/AuthContext'
-import logo from '../assets/logos/License pal.png'
 
 const Navbar = () => {
   const location = useLocation()
@@ -27,11 +26,7 @@ const Navbar = () => {
         <div className="flex justify-between items-center h-14 sm:h-16">
           <div className="flex items-center flex-shrink-0 min-w-0">
             <Link to="/" className="flex items-center">
-              <img 
-                src={logo} 
-                alt="License Pal" 
-                className="h-7 sm:h-10 md:h-12 max-w-[140px] sm:max-w-[180px] md:max-w-none object-contain rounded-[20px]"
-              />
+              <span className="text-xl sm:text-2xl font-bold text-primary">Cpanelforless</span>
             </Link>
           </div>
           

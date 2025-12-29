@@ -65,8 +65,8 @@ const Contact = () => {
         </svg>
       ),
       title: 'Email Us',
-      content: 'support@licensepal.com',
-      link: 'mailto:support@licensepal.com',
+      content: 'support@cpanelforless.com',
+      link: 'mailto:support@cpanelforless.com',
       color: 'from-blue-500 to-cyan-600'
     },
     {
@@ -387,7 +387,7 @@ const Contact = () => {
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <a
-              href="mailto:support@licensepal.com"
+              href="mailto:support@cpanelforless.com"
               className="inline-block bg-white text-primary px-8 py-3 rounded-lg font-semibold hover:bg-gray-100 transition-colors"
             >
               Email Support

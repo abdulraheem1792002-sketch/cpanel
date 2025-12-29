@@ -77,6 +77,10 @@ export const AuthProvider = ({ children }) => {
         localStorage.setItem('user', JSON.stringify(data.user))
         return { success: true }
       } else {
+        // Check if email verification is required
+        if (data.requiresVerification) {
+          return { success: false, message: data.message, requiresVerification: true, email: data.email }
+        }
         return { success: false, message: data.message || 'Login failed' }
       }
     } catch (error) {
@@ -98,6 +102,10 @@ export const AuthProvider = ({ children }) => {
       const data = await response.json()
 
       if (data.success) {
+        // Check if email verification is required
+        if (data.requiresVerification) {
+          return { success: true, requiresVerification: true, message: data.message }
+        }
         setUser(data.user)
         setToken(data.token)
         localStorage.setItem('token', data.token)
@@ -108,6 +116,51 @@ export const AuthProvider = ({ children }) => {
       }
     } catch (error) {
       console.error('Signup error:', error)
+      return { success: false, message: 'Network error. Please try again.' }
+    }
+  }
+
+  const verifyEmail = async (token, email) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/auth/verify-email`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ token, email })
+      })
+
+      const data = await response.json()
+
+      if (data.success && data.token) {
+        setUser(data.user)
+        setToken(data.token)
+        localStorage.setItem('token', data.token)
+        localStorage.setItem('user', JSON.stringify(data.user))
+        return { success: true, user: data.user }
+      } else {
+        return { success: false, message: data.message || 'Verification failed' }
+      }
+    } catch (error) {
+      console.error('Verify email error:', error)
+      return { success: false, message: 'Network error. Please try again.' }
+    }
+  }
+
+  const resendVerification = async (email) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/auth/resend-verification`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ email })
+      })
+
+      const data = await response.json()
+      return data
+    } catch (error) {
+      console.error('Resend verification error:', error)
       return { success: false, message: 'Network error. Please try again.' }
     }
   }
@@ -126,6 +179,8 @@ export const AuthProvider = ({ children }) => {
     login,
     signup,
     logout,
+    verifyEmail,
+    resendVerification,
     isAuthenticated: !!user
   }
 

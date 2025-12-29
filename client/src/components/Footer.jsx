@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom'
-import logo from '../assets/logos/License pal.png'
 
 const Footer = () => {
   return (
@@ -8,13 +7,7 @@ const Footer = () => {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           <div>
             <Link to="/" className="inline-block mb-4">
-              <img 
-                src={logo} 
-                alt="License Pal" 
-                className="rounded-[20px]
-                  h-8 sm:h-10 max-w-[140px] sm:max-w-[180px] object-contain"
-                
-              />
+              <span className="text-2xl font-bold text-primary">Cpanelforless</span>
             </Link>
             <p className="text-gray-400">
               Your trusted source for cPanel licenses. Get the best deals on Admin and Pro licenses.
@@ -54,14 +47,16 @@ const Footer = () => {
           <div>
             <h4 className="font-semibold mb-4">Contact</h4>
             <p className="text-gray-400">
-              Email: support@licensepal.com<br />
-              Phone: +1 (555) 123-4567
+              Email: support@cpanelforless.com<br />
+              Address: Cpanelforless.
+                       650 – 33 City Centre Drive, Mississauga
+                       Ontario, L5R 2N5
             </p>
           </div>
         </div>
         
         <div className="border-t border-gray-700 mt-8 pt-8 text-center text-gray-400">
-          <p>&copy; {new Date().getFullYear()} License Pal. All rights reserved.</p>
+          <p>&copy; {new Date().getFullYear()} Cpanelforless. All rights reserved.</p>
         </div>
       </div>
     </footer>

@@ -12,9 +12,12 @@ const Signup = () => {
   const [agreedToTerms, setAgreedToTerms] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const { signup } = useAuth()
+  const [verificationSent, setVerificationSent] = useState(false)
+  const { signup, resendVerification } = useAuth()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const [resendLoading, setResendLoading] = useState(false)
+  const [resendMessage, setResendMessage] = useState('')
   
   // Get redirect URL from query params
   const redirectUrl = searchParams.get('redirect')
@@ -67,17 +70,77 @@ const Signup = () => {
     const result = await signup(email, password, name)
 
     if (result.success) {
-      // If there's a redirect URL, use it
-      if (redirectUrl) {
-        navigate(redirectUrl)
+      if (result.requiresVerification) {
+        setVerificationSent(true)
       } else {
-        navigate('/dashboard')
+        // If there's a redirect URL, use it
+        if (redirectUrl) {
+          navigate(redirectUrl)
+        } else {
+          navigate('/dashboard')
+        }
       }
     } else {
       setError(result.message || 'Signup failed. Please try again.')
     }
 
     setLoading(false)
+  }
+
+  const handleResendVerification = async () => {
+    setResendLoading(true)
+    setResendMessage('')
+    const result = await resendVerification(email)
+    if (result.success) {
+      setResendMessage('Verification email sent! Please check your inbox.')
+    } else {
+      setResendMessage(result.message || 'Failed to resend. Please try again.')
+    }
+    setResendLoading(false)
+  }
+
+  // Show verification pending screen
+  if (verificationSent) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-md w-full space-y-8 text-center">
+          <div className="mx-auto w-16 h-16 bg-green-100 rounded-full flex items-center justify-center">
+            <svg className="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+            </svg>
+          </div>
+          <h2 className="text-3xl font-extrabold text-gray-900">Check your email</h2>
+          <p className="text-gray-600">
+            We've sent a verification link to <strong>{email}</strong>. Please click the link in the email to verify your account.
+          </p>
+          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+            <p className="text-sm text-yellow-800">
+              The verification link will expire in 24 hours. If you don't see the email, check your spam folder.
+            </p>
+          </div>
+          {resendMessage && (
+            <div className={`px-4 py-3 rounded ${resendMessage.includes('sent') ? 'bg-green-50 border border-green-200 text-green-700' : 'bg-red-50 border border-red-200 text-red-700'}`}>
+              {resendMessage}
+            </div>
+          )}
+          <button
+            onClick={handleResendVerification}
+            disabled={resendLoading}
+            className="text-primary hover:text-primary/80 font-medium disabled:opacity-50"
+          >
+            {resendLoading ? 'Sending...' : "Didn't receive the email? Click to resend"}
+          </button>
+          <div className="pt-4">
+            <Link
+              to="/login"
+              className="text-gray-600 hover:text-gray-800"
+            >
+              Back to login
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
   }
 
   return (

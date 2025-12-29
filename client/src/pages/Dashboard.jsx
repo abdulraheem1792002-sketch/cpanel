@@ -162,13 +162,13 @@ const ConfirmModal = ({ isOpen, onClose, onConfirm, title, message, confirmText 
 
 const Dashboard = () => {
   const { user, token } = useAuth()
-  const [licenses, setLicenses] = useState([])
   const [subscriptions, setSubscriptions] = useState([])
   const [orders, setOrders] = useState([])
   const [stats, setStats] = useState(null)
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState('subscriptions')
   const [actionLoading, setActionLoading] = useState(null)
+  const [subscriptionViewMode, setSubscriptionViewMode] = useState('card') // 'card' or 'table'
 
   // Modal states
   const [confirmModal, setConfirmModal] = useState({ isOpen: false, subscriptionId: null, action: null })
@@ -186,16 +186,11 @@ const Dashboard = () => {
         'Authorization': `Bearer ${token}`
       }
 
-      const [licensesRes, subscriptionsRes, ordersRes, statsRes] = await Promise.all([
-        api.get('/api/dashboard/licenses', { headers }),
+      const [subscriptionsRes, ordersRes, statsRes] = await Promise.all([
         api.get('/api/dashboard/subscriptions', { headers }),
         api.get('/api/dashboard/orders', { headers }),
         api.get('/api/dashboard/stats', { headers })
       ])
-
-      if (licensesRes.data.success) {
-        setLicenses(licensesRes.data.licenses)
-      }
 
       if (subscriptionsRes.data.success) {
         setSubscriptions(subscriptionsRes.data.subscriptions)
@@ -352,16 +347,6 @@ const Dashboard = () => {
                 My Subscriptions
               </button>
               <button
-                onClick={() => setActiveTab('licenses')}
-                className={`py-4 px-6 text-sm font-medium border-b-2 ${
-                  activeTab === 'licenses'
-                    ? 'border-primary text-primary'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
-              >
-                Licenses
-              </button>
-              <button
                 onClick={() => setActiveTab('orders')}
                 className={`py-4 px-6 text-sm font-medium border-b-2 ${
                   activeTab === 'orders'
@@ -377,12 +362,132 @@ const Dashboard = () => {
           <div className="p-6">
             {activeTab === 'subscriptions' && (
               <div>
-                <h2 className="text-xl font-semibold mb-4">My Subscriptions</h2>
-                <p className="text-sm text-gray-500 mb-4">
-                  Your subscriptions auto-renew monthly. You can cancel anytime and your license will remain active until the end of the billing period.
-                </p>
+                <div className="flex justify-between items-center mb-4">
+                  <div>
+                    <h2 className="text-xl font-semibold">My Subscriptions</h2>
+                    <p className="text-sm text-gray-500 mt-1">
+                      Your subscriptions auto-renew monthly. You can cancel anytime and your license will remain active until the end of the billing period.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 bg-gray-100 rounded-lg p-1">
+                    <button
+                      onClick={() => setSubscriptionViewMode('card')}
+                      className={`p-2 rounded-md transition-colors ${
+                        subscriptionViewMode === 'card'
+                          ? 'bg-white text-primary shadow-sm'
+                          : 'text-gray-500 hover:text-gray-700'
+                      }`}
+                      title="Card View"
+                    >
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                      </svg>
+                    </button>
+                    <button
+                      onClick={() => setSubscriptionViewMode('table')}
+                      className={`p-2 rounded-md transition-colors ${
+                        subscriptionViewMode === 'table'
+                          ? 'bg-white text-primary shadow-sm'
+                          : 'text-gray-500 hover:text-gray-700'
+                      }`}
+                      title="Table View"
+                    >
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
                 {subscriptions.length === 0 ? (
                   <p className="text-gray-500">No subscriptions found.</p>
+                ) : subscriptionViewMode === 'table' ? (
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full divide-y divide-gray-200">
+                      <thead className="bg-gray-50">
+                        <tr>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Product</th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">IP Address</th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Next Payment</th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="bg-white divide-y divide-gray-200">
+                        {subscriptions.map((sub) => {
+                          const subId = sub.id || sub._id
+                          const isLoading = actionLoading === subId
+                          return (
+                            <tr key={subId}>
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                <div className="text-sm font-medium text-gray-900">
+                                  {sub.product === 'admin' ? 'Admin' : 'Pro'} License
+                                </div>
+                                {sub.licenseKey && (
+                                  <div className="text-xs text-gray-500 font-mono truncate max-w-[150px]" title={sub.licenseKey}>
+                                    {sub.licenseKey}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                {sub.ipAddress || 'N/A'}
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                                ${sub.amount?.toFixed(2) || '0.00'}/mo
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
+                                  sub.status === 'active'
+                                    ? 'bg-green-100 text-green-800'
+                                    : sub.status === 'past_due'
+                                    ? 'bg-yellow-100 text-yellow-800'
+                                    : 'bg-red-100 text-red-800'
+                                }`}>
+                                  {sub.status}
+                                  {sub.cancelAtPeriodEnd && ' (Cancelling)'}
+                                </span>
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                {sub.cancelAtPeriodEnd 
+                                  ? <span className="text-red-600">Cancelled</span>
+                                  : new Date(sub.nextBillingDate).toLocaleDateString()
+                                }
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm">
+                                {sub.status === 'active' && !sub.cancelAtPeriodEnd && (
+                                  <button
+                                    onClick={() => openCancelConfirmation(subId)}
+                                    disabled={isLoading}
+                                    className="text-red-600 hover:text-red-800 font-medium disabled:opacity-50"
+                                  >
+                                    {isLoading ? 'Processing...' : 'Cancel'}
+                                  </button>
+                                )}
+                                {sub.cancelAtPeriodEnd && sub.status === 'active' && (
+                                  <button
+                                    onClick={() => openReactivateConfirmation(subId, false)}
+                                    disabled={isLoading}
+                                    className="text-green-600 hover:text-green-800 font-medium disabled:opacity-50"
+                                  >
+                                    {isLoading ? 'Processing...' : 'Reactivate'}
+                                  </button>
+                                )}
+                                {sub.status === 'cancelled' && (
+                                  <button
+                                    onClick={() => openReactivateConfirmation(subId, true)}
+                                    disabled={isLoading}
+                                    className="text-green-600 hover:text-green-800 font-medium disabled:opacity-50"
+                                  >
+                                    {isLoading ? 'Processing...' : 'Reactivate'}
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 ) : (
                   <div className="space-y-4">
                     {subscriptions.map((sub) => {
@@ -510,59 +615,6 @@ const Dashboard = () => {
                         </div>
                       )
                     })}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {activeTab === 'licenses' && (
-              <div>
-                <h2 className="text-xl font-semibold mb-4">My Licenses</h2>
-                {licenses.length === 0 ? (
-                  <p className="text-gray-500">No licenses found.</p>
-                ) : (
-                  <div className="space-y-4">
-                    {licenses.map((license) => (
-                      <div key={license.id} className="border border-gray-200 rounded-lg p-4">
-                        <div className="flex justify-between items-start">
-                          <div>
-                            <h3 className="font-semibold text-lg">
-                              {license.product === 'admin' ? 'Admin' : 'Pro'} License
-                            </h3>
-                            <p className="text-sm text-gray-600 mt-1">
-                              <span className="font-mono">{license.licenseKey}</span>
-                            </p>
-                            <div className="mt-2 space-y-1">
-                              <p className="text-sm">
-                                <span className="font-medium">IP Address:</span> {license.ipAddress}
-                              </p>
-                              <p className="text-sm">
-                                <span className="font-medium">Status:</span>{' '}
-                                <span
-                                  className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                                    license.status === 'active'
-                                      ? 'bg-green-100 text-green-800'
-                                      : 'bg-red-100 text-red-800'
-                                  }`}
-                                >
-                                  {license.status}
-                                </span>
-                              </p>
-                              {license.isSubscription && (
-                                <>
-                                  <p className="text-sm">
-                                    <span className="font-medium">Next Billing:</span>{' '}
-                                    {license.nextBillingDate
-                                      ? new Date(license.nextBillingDate).toLocaleDateString()
-                                      : 'N/A'}
-                                  </p>
-                                </>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
                   </div>
                 )}
               </div>
