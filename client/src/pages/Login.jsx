@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
 const Login = () => {
@@ -9,6 +9,10 @@ const Login = () => {
   const [loading, setLoading] = useState(false)
   const { login } = useAuth()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  
+  // Get redirect URL from query params
+  const redirectUrl = searchParams.get('redirect')
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -18,12 +22,17 @@ const Login = () => {
     const result = await login(email, password)
 
     if (result.success) {
-      // Check user role and redirect accordingly
-      const user = JSON.parse(localStorage.getItem('user'))
-      if (user && user.role === 'admin') {
-        navigate('/admin/dashboard')
+      // If there's a redirect URL, use it
+      if (redirectUrl) {
+        navigate(redirectUrl)
       } else {
-        navigate('/dashboard')
+        // Check user role and redirect accordingly
+        const user = JSON.parse(localStorage.getItem('user'))
+        if (user && user.role === 'admin') {
+          navigate('/admin/dashboard')
+        } else {
+          navigate('/dashboard')
+        }
       }
     } else {
       setError(result.message || 'Login failed. Please try again.')
@@ -42,12 +51,19 @@ const Login = () => {
           <p className="mt-2 text-center text-sm text-gray-600">
             Or{' '}
             <Link
-              to="/signup"
+              to={redirectUrl ? `/signup?redirect=${encodeURIComponent(redirectUrl)}` : '/signup'}
               className="font-medium text-primary hover:text-primary/80"
             >
               create a new account
             </Link>
           </p>
+          {redirectUrl === '/checkout' && (
+            <div className="mt-4 bg-blue-50 border border-blue-200 rounded-lg p-3">
+              <p className="text-sm text-blue-800 text-center">
+                Please sign in to complete your checkout
+              </p>
+            </div>
+          )}
         </div>
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
           {error && (

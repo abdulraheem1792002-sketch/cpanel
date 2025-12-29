@@ -22,13 +22,7 @@ router.get('/licenses', async (req, res) => {
       .populate('licenseId')
       .sort({ createdAt: -1 });
 
-    // Get standalone licenses (from one-time purchases) - case-insensitive matching
-    const orders = await Order.find({
-      userEmail: { $regex: new RegExp(`^${userEmail}$`, 'i') },
-      licenseKey: { $ne: null }
-    }).sort({ createdAt: -1 });
-
-    // Format licenses
+    // Format licenses from subscriptions
     const licenses = subscriptions
       .filter(sub => sub.licenseKey)
       .map(sub => ({
@@ -45,8 +39,23 @@ router.get('/licenses', async (req, res) => {
         paymentMethod: sub.paymentMethod
       }));
 
-    // Add one-time purchase licenses
+    // Collect all license keys from subscriptions to avoid duplicates
+    const subscriptionLicenseKeys = new Set(licenses.map(l => l.licenseKey));
+
+    // Get standalone licenses (from one-time purchases that DON'T have a subscription)
+    // This handles legacy orders or edge cases where orders exist without subscriptions
+    const orders = await Order.find({
+      userEmail: { $regex: new RegExp(`^${userEmail}$`, 'i') },
+      licenseKey: { $ne: null }
+    }).sort({ createdAt: -1 });
+
+    // Only add orders that don't already have a subscription (avoid duplicates)
     orders.forEach(order => {
+      // Skip if this license key is already shown from a subscription
+      if (subscriptionLicenseKeys.has(order.licenseKey)) {
+        return;
+      }
+      
       licenses.push({
         id: order._id,
         licenseKey: order.licenseKey,

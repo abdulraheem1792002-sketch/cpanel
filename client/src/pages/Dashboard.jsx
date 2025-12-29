@@ -2,6 +2,164 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '../context/AuthContext'
 import api from '../config/api'
 
+// Modal Component
+const Modal = ({ isOpen, onClose, title, children, type = 'info' }) => {
+  if (!isOpen) return null
+
+  const bgColors = {
+    info: 'bg-blue-50 border-blue-200',
+    success: 'bg-green-50 border-green-200',
+    warning: 'bg-yellow-50 border-yellow-200',
+    error: 'bg-red-50 border-red-200',
+    confirm: 'bg-white border-gray-200'
+  }
+
+  const iconColors = {
+    info: 'text-blue-500',
+    success: 'text-green-500',
+    warning: 'text-yellow-500',
+    error: 'text-red-500',
+    confirm: 'text-orange-500'
+  }
+
+  const icons = {
+    info: (
+      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+    ),
+    success: (
+      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+    ),
+    warning: (
+      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+      </svg>
+    ),
+    error: (
+      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+    ),
+    confirm: (
+      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+    )
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto">
+      {/* Backdrop */}
+      <div 
+        className="fixed inset-0 bg-black bg-opacity-50 transition-opacity"
+        onClick={onClose}
+      />
+      
+      {/* Modal */}
+      <div className="flex min-h-full items-center justify-center p-4">
+        <div 
+          className={`relative w-full max-w-md transform overflow-hidden rounded-2xl border ${bgColors[type]} p-6 shadow-xl transition-all`}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Close button */}
+          <button
+            onClick={onClose}
+            className="absolute right-4 top-4 text-gray-400 hover:text-gray-600 transition-colors"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+
+          {/* Icon and Title */}
+          <div className="flex items-center gap-3 mb-4">
+            <div className={iconColors[type]}>
+              {icons[type]}
+            </div>
+            <h3 className="text-lg font-semibold text-gray-900">{title}</h3>
+          </div>
+
+          {/* Content */}
+          <div className="text-gray-600">
+            {children}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Confirmation Modal Component
+const ConfirmModal = ({ isOpen, onClose, onConfirm, title, message, confirmText = 'Confirm', cancelText = 'Cancel', type = 'warning', loading = false }) => {
+  if (!isOpen) return null
+
+  const buttonColors = {
+    warning: 'bg-red-600 hover:bg-red-700 focus:ring-red-500',
+    info: 'bg-blue-600 hover:bg-blue-700 focus:ring-blue-500',
+    success: 'bg-green-600 hover:bg-green-700 focus:ring-green-500'
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto">
+      {/* Backdrop */}
+      <div 
+        className="fixed inset-0 bg-black bg-opacity-50 transition-opacity"
+        onClick={onClose}
+      />
+      
+      {/* Modal */}
+      <div className="flex min-h-full items-center justify-center p-4">
+        <div 
+          className="relative w-full max-w-md transform overflow-hidden rounded-2xl bg-white p-6 shadow-xl transition-all"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Icon */}
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-orange-100 mb-4">
+            <svg className="h-6 w-6 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+          </div>
+
+          {/* Title */}
+          <h3 className="text-lg font-semibold text-gray-900 text-center mb-2">{title}</h3>
+
+          {/* Message */}
+          <p className="text-gray-600 text-center mb-6">{message}</p>
+
+          {/* Buttons */}
+          <div className="flex gap-3">
+            <button
+              onClick={onClose}
+              disabled={loading}
+              className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-gray-300 transition-colors disabled:opacity-50"
+            >
+              {cancelText}
+            </button>
+            <button
+              onClick={onConfirm}
+              disabled={loading}
+              className={`flex-1 px-4 py-2.5 text-sm font-medium text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-offset-2 transition-colors disabled:opacity-50 ${buttonColors[type]}`}
+            >
+              {loading ? (
+                <span className="flex items-center justify-center gap-2">
+                  <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                  </svg>
+                  Processing...
+                </span>
+              ) : confirmText}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 const Dashboard = () => {
   const { user, token } = useAuth()
   const [licenses, setLicenses] = useState([])
@@ -10,7 +168,11 @@ const Dashboard = () => {
   const [stats, setStats] = useState(null)
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState('subscriptions')
-  const [cancellingId, setCancellingId] = useState(null)
+  const [actionLoading, setActionLoading] = useState(null)
+
+  // Modal states
+  const [confirmModal, setConfirmModal] = useState({ isOpen: false, subscriptionId: null, action: null })
+  const [notificationModal, setNotificationModal] = useState({ isOpen: false, type: 'info', title: '', message: '' })
 
   useEffect(() => {
     if (token) {
@@ -53,30 +215,53 @@ const Dashboard = () => {
     }
   }
 
-  const handleCancelSubscription = async (subscriptionId) => {
-    if (!confirm('Are you sure you want to cancel this subscription? Your license will remain active until the end of the current billing period.')) {
-      return
-    }
+  const showNotification = (type, title, message) => {
+    setNotificationModal({ isOpen: true, type, title, message })
+  }
 
-    setCancellingId(subscriptionId)
+  const openCancelConfirmation = (subscriptionId) => {
+    setConfirmModal({ isOpen: true, subscriptionId, action: 'cancel' })
+  }
+
+  const openReactivateConfirmation = (subscriptionId, isFullyCancelled = false) => {
+    setConfirmModal({ isOpen: true, subscriptionId, action: 'reactivate', isFullyCancelled })
+  }
+
+  const handleConfirmAction = async () => {
+    const { subscriptionId, action } = confirmModal
+    
+    setActionLoading(subscriptionId)
+    setConfirmModal({ isOpen: false, subscriptionId: null, action: null })
+
     try {
-      const response = await api.post(`/api/subscription/cancel/${subscriptionId}`, {}, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      })
+      if (action === 'cancel') {
+        const response = await api.post(`/api/subscription/cancel/${subscriptionId}`, {}, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        })
 
-      if (response.data.success) {
-        alert('Subscription cancelled successfully. Your license will remain active until the end of the billing period.')
-        fetchData() // Refresh data
-      } else {
-        alert('Failed to cancel subscription: ' + (response.data.message || 'Unknown error'))
+        if (response.data.success) {
+          showNotification('success', 'Subscription Cancelled', 'Your subscription has been cancelled. Your license will remain active until the end of the current billing period.')
+          fetchData()
+        } else {
+          showNotification('error', 'Cancellation Failed', response.data.message || 'Failed to cancel subscription. Please try again.')
+        }
+      } else if (action === 'reactivate') {
+        const response = await api.post(`/api/subscription/reactivate/${subscriptionId}`, {}, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        })
+
+        if (response.data.success) {
+          showNotification('success', 'Subscription Reactivated', 'Your subscription has been reactivated. It will continue to renew automatically.')
+          fetchData()
+        } else {
+          showNotification('error', 'Reactivation Failed', response.data.message || 'Failed to reactivate subscription. Please try again.')
+        }
       }
     } catch (error) {
-      console.error('Error cancelling subscription:', error)
-      alert('Error cancelling subscription: ' + (error.response?.data?.message || error.message))
+      console.error(`Error ${action}ing subscription:`, error)
+      showNotification('error', 'Error', error.response?.data?.message || error.message || 'An unexpected error occurred. Please try again.')
     } finally {
-      setCancellingId(null)
+      setActionLoading(null)
     }
   }
 
@@ -93,6 +278,41 @@ const Dashboard = () => {
 
   return (
     <div className="min-h-screen bg-gray-50 py-8">
+      {/* Confirmation Modal */}
+      <ConfirmModal
+        isOpen={confirmModal.isOpen}
+        onClose={() => setConfirmModal({ isOpen: false, subscriptionId: null, action: null, isFullyCancelled: false })}
+        onConfirm={handleConfirmAction}
+        title={confirmModal.action === 'cancel' ? 'Cancel Subscription?' : 'Reactivate Subscription?'}
+        message={
+          confirmModal.action === 'cancel'
+            ? 'Are you sure you want to cancel this subscription? Your license will remain active until the end of the current billing period, but will not renew.'
+            : confirmModal.isFullyCancelled
+              ? 'Would you like to reactivate this subscription? You will be charged immediately for the new billing period and your license will be reactivated.'
+              : 'Would you like to reactivate this subscription? It will resume automatic monthly billing.'
+        }
+        confirmText={confirmModal.action === 'cancel' ? 'Yes, Cancel' : 'Yes, Reactivate'}
+        cancelText="Go Back"
+        type={confirmModal.action === 'cancel' ? 'warning' : 'success'}
+        loading={actionLoading !== null}
+      />
+
+      {/* Notification Modal */}
+      <Modal
+        isOpen={notificationModal.isOpen}
+        onClose={() => setNotificationModal({ isOpen: false, type: 'info', title: '', message: '' })}
+        title={notificationModal.title}
+        type={notificationModal.type}
+      >
+        <p>{notificationModal.message}</p>
+        <button
+          onClick={() => setNotificationModal({ isOpen: false, type: 'info', title: '', message: '' })}
+          className="mt-4 w-full px-4 py-2.5 text-sm font-medium text-white bg-primary rounded-lg hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors"
+        >
+          OK
+        </button>
+      </Modal>
+
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
@@ -167,6 +387,7 @@ const Dashboard = () => {
                   <div className="space-y-4">
                     {subscriptions.map((sub) => {
                       const subId = sub.id || sub._id
+                      const isLoading = actionLoading === subId
                       return (
                         <div key={subId} className="border border-gray-200 rounded-lg p-4">
                           <div className="flex justify-between items-start">
@@ -216,20 +437,73 @@ const Dashboard = () => {
                                 )}
                               </div>
                             </div>
-                            <div className="ml-4">
+                            <div className="ml-4 flex flex-col gap-2">
                               {sub.status === 'active' && !sub.cancelAtPeriodEnd && (
                                 <button
-                                  onClick={() => handleCancelSubscription(subId)}
-                                  disabled={cancellingId === subId}
-                                  className="px-4 py-2 text-sm font-medium text-red-600 border border-red-600 rounded-lg hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                  onClick={() => openCancelConfirmation(subId)}
+                                  disabled={isLoading}
+                                  className="px-4 py-2 text-sm font-medium text-red-600 border border-red-600 rounded-lg hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
                                 >
-                                  {cancellingId === subId ? 'Cancelling...' : 'Cancel Subscription'}
+                                  {isLoading ? (
+                                    <>
+                                      <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                                      </svg>
+                                      Processing...
+                                    </>
+                                  ) : 'Cancel Subscription'}
                                 </button>
                               )}
-                              {sub.cancelAtPeriodEnd && (
-                                <span className="px-4 py-2 text-sm font-medium text-gray-500 border border-gray-300 rounded-lg">
-                                  Cancellation Scheduled
-                                </span>
+                              {/* Reactivate button for subscriptions set to cancel at period end */}
+                              {sub.cancelAtPeriodEnd && sub.status === 'active' && (
+                                <button
+                                  onClick={() => openReactivateConfirmation(subId, false)}
+                                  disabled={isLoading}
+                                  className="px-4 py-2 text-sm font-medium text-green-600 border border-green-600 rounded-lg hover:bg-green-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
+                                >
+                                  {isLoading ? (
+                                    <>
+                                      <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                                      </svg>
+                                      Processing...
+                                    </>
+                                  ) : (
+                                    <>
+                                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                      </svg>
+                                      Reactivate
+                                    </>
+                                  )}
+                                </button>
+                              )}
+                              {/* Reactivate button for fully cancelled subscriptions */}
+                              {sub.status === 'cancelled' && (
+                                <button
+                                  onClick={() => openReactivateConfirmation(subId, true)}
+                                  disabled={isLoading}
+                                  className="px-4 py-2 text-sm font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
+                                >
+                                  {isLoading ? (
+                                    <>
+                                      <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                                      </svg>
+                                      Processing...
+                                    </>
+                                  ) : (
+                                    <>
+                                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                      </svg>
+                                      Reactivate Subscription
+                                    </>
+                                  )}
+                                </button>
                               )}
                             </div>
                           </div>

@@ -5,6 +5,60 @@ import { authenticate } from '../middleware/auth.js';
 
 const router = express.Router();
 
+// Rate limiting for auth routes (in-memory, consider Redis for production)
+const rateLimitMap = new Map();
+const RATE_LIMIT_WINDOW = 15 * 60 * 1000; // 15 minutes
+const MAX_SIGNUP_ATTEMPTS = 5;
+const MAX_LOGIN_ATTEMPTS = 10;
+
+const checkRateLimit = (ip, type, maxAttempts) => {
+  const key = `${type}:${ip}`;
+  const now = Date.now();
+  const record = rateLimitMap.get(key);
+  
+  if (!record || now - record.firstAttempt > RATE_LIMIT_WINDOW) {
+    rateLimitMap.set(key, { attempts: 1, firstAttempt: now });
+    return { allowed: true, remaining: maxAttempts - 1 };
+  }
+  
+  if (record.attempts >= maxAttempts) {
+    const resetTime = Math.ceil((record.firstAttempt + RATE_LIMIT_WINDOW - now) / 1000 / 60);
+    return { allowed: false, resetTime };
+  }
+  
+  record.attempts++;
+  return { allowed: true, remaining: maxAttempts - record.attempts };
+};
+
+// Password validation helper
+const validatePassword = (password) => {
+  const errors = [];
+  
+  if (!password || password.length < 8) {
+    errors.push('Password must be at least 8 characters');
+  }
+  if (!/[A-Z]/.test(password)) {
+    errors.push('Password must contain at least one uppercase letter');
+  }
+  if (!/[a-z]/.test(password)) {
+    errors.push('Password must contain at least one lowercase letter');
+  }
+  if (!/[0-9]/.test(password)) {
+    errors.push('Password must contain at least one number');
+  }
+  if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
+    errors.push('Password must contain at least one special character (!@#$%^&*...)');
+  }
+  
+  return errors;
+};
+
+// Email validation helper
+const validateEmail = (email) => {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  return emailRegex.test(email);
+};
+
 // Generate JWT token
 const generateToken = (userId) => {
   return jwt.sign(
@@ -17,20 +71,34 @@ const generateToken = (userId) => {
 // POST /api/auth/signup
 router.post('/signup', async (req, res) => {
   try {
+    // Rate limiting
+    const clientIp = req.ip || req.connection.remoteAddress;
+    const rateCheck = checkRateLimit(clientIp, 'signup', MAX_SIGNUP_ATTEMPTS);
+    
+    if (!rateCheck.allowed) {
+      return res.status(429).json({
+        success: false,
+        message: `Too many signup attempts. Please try again in ${rateCheck.resetTime} minutes.`
+      });
+    }
+
     const { email, password, name } = req.body;
 
-    // Validation
-    if (!email || !email.includes('@')) {
+    // Email validation
+    if (!email || !validateEmail(email)) {
       return res.status(400).json({
         success: false,
         message: 'Valid email address is required'
       });
     }
 
-    if (!password || password.length < 6) {
+    // Password validation
+    const passwordErrors = validatePassword(password);
+    if (passwordErrors.length > 0) {
       return res.status(400).json({
         success: false,
-        message: 'Password must be at least 6 characters'
+        message: passwordErrors[0],
+        errors: passwordErrors
       });
     }
 
@@ -77,6 +145,17 @@ router.post('/signup', async (req, res) => {
 // POST /api/auth/login
 router.post('/login', async (req, res) => {
   try {
+    // Rate limiting
+    const clientIp = req.ip || req.connection.remoteAddress;
+    const rateCheck = checkRateLimit(clientIp, 'login', MAX_LOGIN_ATTEMPTS);
+    
+    if (!rateCheck.allowed) {
+      return res.status(429).json({
+        success: false,
+        message: `Too many login attempts. Please try again in ${rateCheck.resetTime} minutes.`
+      });
+    }
+
     const { email, password } = req.body;
 
     // Validation
@@ -165,10 +244,13 @@ router.post('/change-password', authenticate, async (req, res) => {
       });
     }
 
-    if (newPassword.length < 6) {
+    // Validate new password
+    const passwordErrors = validatePassword(newPassword);
+    if (passwordErrors.length > 0) {
       return res.status(400).json({
         success: false,
-        message: 'New password must be at least 6 characters'
+        message: passwordErrors[0],
+        errors: passwordErrors
       });
     }
 

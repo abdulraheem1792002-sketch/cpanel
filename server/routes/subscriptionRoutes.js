@@ -141,21 +141,111 @@ router.post('/reactivate/:subscriptionId', async (req, res) => {
     }
 
     const stripe = getStripe();
-    if (stripe && subscription.stripeSubscriptionId) {
-      await stripe.subscriptions.update(subscription.stripeSubscriptionId, {
-        cancel_at_period_end: false
+    
+    // Handle different cancellation states
+    if (subscription.status === 'cancelled') {
+      // For fully cancelled subscriptions, we need to create a new Stripe subscription
+      if (stripe && subscription.stripeCustomerId) {
+        try {
+          // Get the price ID based on product type
+          const priceId = subscription.product === 'admin' 
+            ? process.env.STRIPE_ADMIN_PRICE_ID 
+            : process.env.STRIPE_PRO_PRICE_ID;
+
+          if (!priceId) {
+            return res.status(400).json({
+              success: false,
+              message: 'Price configuration not found. Please contact support.'
+            });
+          }
+
+          // Create a new subscription in Stripe
+          const newStripeSubscription = await stripe.subscriptions.create({
+            customer: subscription.stripeCustomerId,
+            items: [{ price: priceId }],
+            metadata: {
+              subscriptionId: subscription._id.toString(),
+              ipAddress: subscription.ipAddress,
+              product: subscription.product
+            }
+          });
+
+          // Update our subscription record
+          subscription.stripeSubscriptionId = newStripeSubscription.id;
+          subscription.status = 'active';
+          subscription.cancelAtPeriodEnd = false;
+          subscription.canceledAt = null;
+          subscription.currentPeriodStart = new Date(newStripeSubscription.current_period_start * 1000);
+          subscription.currentPeriodEnd = new Date(newStripeSubscription.current_period_end * 1000);
+          subscription.nextBillingDate = new Date(newStripeSubscription.current_period_end * 1000);
+          
+          // Reactivate the associated license if exists
+          if (subscription.licenseId) {
+            await License.findByIdAndUpdate(subscription.licenseId, { status: 'active' });
+          }
+
+          await subscription.save();
+
+          return res.json({
+            success: true,
+            message: 'Subscription has been reactivated. Your license is now active.',
+            subscription
+          });
+        } catch (stripeError) {
+          console.error('Stripe reactivation error:', stripeError);
+          return res.status(400).json({
+            success: false,
+            message: stripeError.message || 'Failed to reactivate subscription with payment provider. Please try again or contact support.'
+          });
+        }
+      } else {
+        // No Stripe, just reactivate in our database
+        subscription.status = 'active';
+        subscription.cancelAtPeriodEnd = false;
+        subscription.canceledAt = null;
+        
+        // Set new billing period
+        const now = new Date();
+        subscription.currentPeriodStart = now;
+        subscription.currentPeriodEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+        subscription.nextBillingDate = subscription.currentPeriodEnd;
+        
+        // Reactivate the associated license if exists
+        if (subscription.licenseId) {
+          await License.findByIdAndUpdate(subscription.licenseId, { status: 'active' });
+        }
+
+        await subscription.save();
+
+        return res.json({
+          success: true,
+          message: 'Subscription reactivated',
+          subscription
+        });
+      }
+    } else if (subscription.cancelAtPeriodEnd) {
+      // Subscription is set to cancel at period end but not yet cancelled
+      if (stripe && subscription.stripeSubscriptionId) {
+        await stripe.subscriptions.update(subscription.stripeSubscriptionId, {
+          cancel_at_period_end: false
+        });
+      }
+
+      subscription.cancelAtPeriodEnd = false;
+      subscription.canceledAt = null;
+      await subscription.save();
+
+      return res.json({
+        success: true,
+        message: 'Subscription reactivated. It will continue to renew automatically.',
+        subscription
+      });
+    } else {
+      return res.status(400).json({
+        success: false,
+        message: 'Subscription is already active'
       });
     }
-
-    subscription.cancelAtPeriodEnd = false;
-    subscription.canceledAt = null;
-    await subscription.save();
-
-    res.json({
-      success: true,
-      message: 'Subscription reactivated',
-      subscription
-    });
   } catch (error) {
     console.error('Reactivate subscription error:', error);
     res.status(500).json({

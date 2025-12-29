@@ -1,1129 +1,988 @@
-# License Pal - cPanel License Sales Platform
+# License Pal - cPanel License Management System
 
-A complete full-stack MERN (MongoDB, Express, React, Node.js) application for selling cPanel licenses with automated payment processing, license generation, and email delivery.
-
-## 📖 Table of Contents
-
-- [Overview](#overview)
-- [Features](#features)
-- [Tech Stack](#tech-stack)
-- [Project Structure](#project-structure)
-- [Complete Function Documentation](#complete-function-documentation)
-  - [Frontend Components](#frontend-components)
-  - [Frontend Pages](#frontend-pages)
-  - [Frontend Context](#frontend-context)
-  - [Backend Routes](#backend-routes)
-  - [Backend Services](#backend-services)
-  - [Database Models](#database-models)
-- [Installation & Setup](#installation--setup)
-- [API Documentation](#api-documentation)
-- [Application Flow](#application-flow)
-- [Troubleshooting](#troubleshooting)
+A full-stack web application for selling and managing cPanel licenses with automated monthly subscriptions, Stripe payment integration, and comprehensive admin controls.
 
 ---
 
-## 🎯 Overview
+## Table of Contents
 
-**License Pal** is an e-commerce platform specifically designed for selling cPanel licenses. The application handles the complete sales cycle from product display to license delivery:
-
-1. **Product Display**: Shows Admin ($24.99/mo) and Pro ($37.99/mo) license options
-2. **Shopping Cart**: Manages user selections with quantity controls
-3. **Payment Processing**: Secure checkout via Stripe
-4. **License Generation**: Automatically creates license keys via cPanel Partner API
-5. **Order Management**: Tracks all transactions in MongoDB
-6. **Email Delivery**: Sends license keys to customers automatically
-
----
-
-## ✨ Features
-
-### Frontend Features
-- 🏠 **Home Page**: Welcome page with feature highlights, testimonials slider, FAQ accordion
-- 📄 **About Page**: Company information with animated sections
-- 📞 **Contact Page**: Contact form and business information
-- 💰 **Pricing Page**: Product cards with feature comparison
-- 🛒 **Shopping Cart**: Add, remove, and update quantities
-- 💳 **Checkout**: Secure payment form with Stripe integration
-- ✅ **Success Page**: Order confirmation and next steps
-
-### Backend Features
-- 🔐 **RESTful API**: Clean API endpoints for all operations
-- 💳 **Stripe Integration**: Secure payment processing
-- 🔑 **License Generation**: cPanel API integration with mock fallback
-- 📧 **Email Service**: Automated license key delivery
-- 📊 **Order Tracking**: Complete order history in MongoDB
-- 🔔 **Webhook Handling**: Real-time payment confirmation
+1. [Overview](#overview)
+2. [Features](#features)
+3. [Tech Stack](#tech-stack)
+4. [Project Structure](#project-structure)
+5. [Installation & Setup](#installation--setup)
+6. [Environment Variables](#environment-variables)
+7. [How the System Works](#how-the-system-works)
+8. [Security Features](#security-features)
+9. [Database Models](#database-models)
+10. [API Endpoints](#api-endpoints)
+11. [Stripe Integration](#stripe-integration)
+12. [Email System](#email-system)
+13. [Subscription & Renewal System](#subscription--renewal-system)
+14. [Admin Panel](#admin-panel)
+15. [User Dashboard](#user-dashboard)
+16. [Deployment](#deployment)
 
 ---
 
-## 🛠️ Tech Stack
+## Overview
+
+License Pal is a complete license management platform that allows users to purchase cPanel licenses (Admin or Pro) as monthly subscriptions. Each license is bound to a specific IP address and automatically renews each month via Stripe.
+
+### Key Highlights
+
+- **All licenses are subscriptions** - Auto-renew monthly
+- **Each license has a unique IP address** - Users can buy multiple licenses with different IPs
+- **License keys stay the same** - Only payment renews, not the key
+- **Automated email notifications** - Purchase confirmation, renewal reminders
+- **Users can cancel & reactivate** - Full control from their dashboard
+- **Admin can manage everything** - Full control via admin panel
+- **Secure authentication** - Strong password requirements, rate limiting
+- **Duplicate prevention** - Same license type cannot be purchased twice on same IP
+
+---
+
+## Features
+
+### For Customers
+
+#### Account & Security
+- ✅ Secure signup with strong password requirements:
+  - Minimum 8 characters
+  - At least one uppercase letter (A-Z)
+  - At least one lowercase letter (a-z)
+  - At least one number (0-9)
+  - At least one special character (!@#$%^&*...)
+- ✅ Password strength indicator during signup
+- ✅ Show/hide password toggle
+- ✅ Terms of Service agreement required
+- ✅ Rate limiting protection (5 signup attempts per 15 minutes)
+
+#### Shopping & Checkout
+- ✅ Browse and purchase cPanel licenses (Admin/Pro)
+- ✅ Buy multiple licenses at once (each with unique IP)
+- ✅ **Login required** to proceed to checkout
+- ✅ Auto-redirect to checkout after login/signup
+- ✅ **Duplicate prevention** - Cannot buy same license type on same IP
+- ✅ **Upgrade/Downgrade allowed** - Can buy different license type on same IP
+
+#### Dashboard & Management
+- ✅ View all subscriptions and licenses
+- ✅ Copy license keys easily
+- ✅ Cancel subscription anytime (license active until period end)
+- ✅ **Reactivate cancelled subscriptions**
+- ✅ View order history
+- ✅ Receive email notifications for purchases and renewals
+
+### For Admins
+- ✅ View all users, orders, licenses, and subscriptions
+- ✅ Change subscription status (activate/cancel/expire)
+- ✅ Reactivate cancelled licenses
+- ✅ View revenue statistics
+- ✅ Manage user roles
+
+### Payment & Billing
+- ✅ Secure Stripe checkout
+- ✅ Automatic monthly billing
+- ✅ 7-day, 3-day, and 1-day renewal reminders
+- ✅ Automatic license suspension on payment failure
+
+---
+
+## Tech Stack
 
 ### Frontend
-- **React 18**: UI library
-- **Vite**: Build tool and dev server
-- **React Router DOM**: Client-side routing
-- **Tailwind CSS**: Utility-first CSS framework
-- **Axios**: HTTP client for API calls
-- **Stripe.js**: Stripe payment integration (`@stripe/react-stripe-js`, `@stripe/stripe-js`)
-- **Context API**: State management for cart
+- **React 18** - UI library
+- **Vite** - Build tool
+- **Tailwind CSS** - Styling
+- **React Router** - Navigation
+- **Axios** - HTTP client
 
 ### Backend
-- **Node.js**: JavaScript runtime
-- **Express**: Web framework
-- **MongoDB**: NoSQL database
-- **Mongoose**: MongoDB object modeling
-- **Stripe**: Payment processing SDK
-- **Axios**: HTTP client for external APIs
-- **Nodemailer**: Email sending service
-- **dotenv**: Environment variable management
-- **CORS**: Cross-origin resource sharing
+- **Node.js** - Runtime
+- **Express.js** - Web framework
+- **MongoDB** - Database
+- **Mongoose** - ODM
+- **Stripe** - Payment processing
+- **Nodemailer** - Email sending
+- **JWT** - Authentication
+- **bcryptjs** - Password hashing
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
 ```
-cpanel license/
-│
-├── server/                          # Backend application
-│   ├── models/                      # Database models
-│   │   ├── Order.js                 # Order schema
-│   │   └── License.js               # License schema
-│   │
-│   ├── routes/                      # API route handlers
-│   │   ├── productRoutes.js        # Product endpoints
-│   │   ├── checkoutRoutes.js       # Checkout endpoints
-│   │   ├── licenseRoutes.js        # License endpoints
-│   │   └── webhookRoutes.js        # Stripe webhook handler
-│   │
-│   ├── services/                    # Business logic services
-│   │   ├── cpanelService.js        # cPanel API integration
-│   │   └── emailService.js         # Email sending service
-│   │
-│   ├── server.js                    # Main server file
-│   ├── package.json                 # Server dependencies
-│   └── env.example                  # Environment variables template
-│
-├── client/                          # Frontend application
+cpanel-license/
+├── client/                     # Frontend React application
 │   ├── src/
-│   │   ├── components/             # Reusable React components
-│   │   │   ├── Navbar.jsx          # Navigation bar
-│   │   │   ├── Footer.jsx          # Footer component
-│   │   │   └── ProductCard.jsx     # Product display card
-│   │   │
-│   │   ├── pages/                  # Page components
-│   │   │   ├── Home.jsx            # Landing page
-│   │   │   ├── About.jsx           # About page
-│   │   │   ├── Contact.jsx         # Contact form page
-│   │   │   ├── Pricing.jsx         # Products/pricing page
-│   │   │   ├── Cart.jsx            # Shopping cart page
-│   │   │   ├── Checkout.jsx        # Checkout form page
-│   │   │   └── Success.jsx         # Payment success page
-│   │   │
-│   │   ├── context/                # React Context providers
-│   │   │   └── CartContext.jsx      # Cart state management
-│   │   │
-│   │   ├── assets/                 # Static assets
-│   │   │   ├── images/             # Image files
-│   │   │   └── logos/              # Logo files
-│   │   │
-│   │   ├── App.jsx                 # Main app component
-│   │   ├── main.jsx                # React entry point
-│   │   └── index.css               # Global styles
-│   │
-│   ├── public/                      # Public assets
-│   │   └── 4.png                    # Favicon
-│   │
-│   ├── index.html                   # HTML template
-│   ├── vite.config.js               # Vite configuration
-│   ├── tailwind.config.js           # Tailwind CSS configuration
-│   └── package.json                 # Client dependencies
+│   │   ├── components/         # Reusable components
+│   │   │   ├── Navbar.jsx
+│   │   │   ├── Footer.jsx
+│   │   │   ├── ProductCard.jsx
+│   │   │   ├── ProtectedRoute.jsx
+│   │   │   └── AdminProtectedRoute.jsx
+│   │   ├── context/            # React contexts
+│   │   │   ├── AuthContext.jsx
+│   │   │   └── CartContext.jsx
+│   │   ├── pages/              # Page components
+│   │   │   ├── Home.jsx
+│   │   │   ├── Pricing.jsx
+│   │   │   ├── Cart.jsx
+│   │   │   ├── Checkout.jsx
+│   │   │   ├── Success.jsx
+│   │   │   ├── Dashboard.jsx
+│   │   │   ├── Login.jsx
+│   │   │   ├── Signup.jsx
+│   │   │   └── admin/          # Admin pages
+│   │   │       ├── AdminDashboard.jsx
+│   │   │       ├── AdminUsers.jsx
+│   │   │       ├── AdminOrders.jsx
+│   │   │       ├── AdminLicenses.jsx
+│   │   │       └── AdminSubscriptions.jsx
+│   │   ├── config/
+│   │   │   └── api.js          # API configuration
+│   │   ├── App.jsx
+│   │   ├── main.jsx
+│   │   └── index.css
+│   ├── package.json
+│   └── vite.config.js
 │
-├── README.md                        # This file
-├── QUICKSTART.md                   # Quick setup guide
-└── TROUBLESHOOTING.md              # Common issues and solutions
+├── server/                     # Backend Node.js application
+│   ├── models/                 # Mongoose models
+│   │   ├── User.js
+│   │   ├── Order.js
+│   │   ├── License.js
+│   │   └── Subscription.js
+│   ├── routes/                 # API routes
+│   │   ├── authRoutes.js       # Login, signup, password change
+│   │   ├── checkoutRoutes.js   # Create checkout session
+│   │   ├── webhookRoutes.js    # Stripe webhook handler
+│   │   ├── licenseRoutes.js    # License verification
+│   │   ├── subscriptionRoutes.js # Cancel, reactivate
+│   │   ├── dashboardRoutes.js  # User dashboard data
+│   │   ├── adminRoutes.js      # Admin operations
+│   │   └── productRoutes.js    # Product listings
+│   ├── services/               # Business logic
+│   │   ├── cpanelService.js    # License generation
+│   │   ├── emailService.js     # Email sending
+│   │   └── renewalService.js   # Subscription renewals
+│   ├── middleware/
+│   │   └── auth.js             # Authentication middleware
+│   ├── server.js               # Main server file
+│   └── package.json
+│
+└── README.md
 ```
 
 ---
 
-## 📚 Complete Function Documentation
-
-### Frontend Components
-
-#### `client/src/components/Navbar.jsx`
-
-**Purpose**: Fixed navigation bar with responsive mobile menu and cart icon
-
-**Functions**:
-
-1. **`Navbar()`** - Main component
-   - **State**:
-     - `isMobileMenuOpen` (boolean): Controls mobile menu visibility
-   - **Hooks Used**:
-     - `useLocation()`: Gets current route path
-     - `useCart()`: Accesses cart context
-   - **Functions**:
-     - `isActive(path)`: Checks if a route is currently active
-       - **Parameters**: `path` (string) - Route path to check
-       - **Returns**: `boolean` - True if path matches current location
-     - `toggleMobileMenu()`: Toggles mobile menu open/closed
-       - **Returns**: `void`
-     - `closeMobileMenu()`: Closes mobile menu
-       - **Returns**: `void`
-   - **Features**:
-     - Fixed positioning at top of page
-     - Responsive design (mobile/desktop)
-     - Cart badge showing item count
-     - Active route highlighting
-     - Logo display with responsive sizing
-
-#### `client/src/components/Footer.jsx`
-
-**Purpose**: Footer component with links and company information
-
-**Functions**:
-
-1. **`Footer()`** - Main component
-   - **Returns**: JSX footer element
-   - **Features**:
-     - Logo display (inverted for dark background)
-     - Quick links navigation
-     - Product links
-     - Contact information
-     - Copyright notice
-
-#### `client/src/components/ProductCard.jsx`
-
-**Purpose**: Reusable product card component for displaying license options
-
-**Functions**:
-
-1. **`ProductCard({ product })`** - Product card component
-   - **Props**:
-     - `product` (object): Product data object
-       - `id` (string): Product ID ('admin' or 'pro')
-       - `name` (string): Product name
-       - `price` (number): Product price
-       - `accountLimit` (string): Account limit description
-       - `description` (string): Product description
-       - `features` (object): Features object with `included` and `excluded` arrays
-   - **Functions**:
-     - `handleAddToCart()`: Adds product to cart
-       - **Returns**: `void`
-       - **Uses**: `addToCart()` from CartContext
-   - **Features**:
-     - Displays product information
-     - Shows included/excluded features with icons
-     - "Add to Cart" button
-     - Different styling for Admin vs Pro products
-
----
-
-### Frontend Pages
-
-#### `client/src/pages/Home.jsx`
-
-**Purpose**: Landing page with hero section, features, testimonials, and FAQ
-
-**Functions**:
-
-1. **`Home()`** - Main component
-   - **State**:
-     - `currentSlide` (number): Current testimonial slide index
-     - `openFaq` (number | null): Index of open FAQ item
-   - **Hooks Used**:
-     - `useState`: Manages slider and FAQ state
-     - `useEffect`: Auto-plays testimonial slider
-   - **Functions**:
-     - `nextSlide()`: Moves to next testimonial
-       - **Returns**: `void`
-     - `prevSlide()`: Moves to previous testimonial
-       - **Returns**: `void`
-     - `goToSlide(index)`: Jumps to specific slide
-       - **Parameters**: `index` (number) - Slide index
-       - **Returns**: `void`
-   - **Features**:
-     - Hero section with banner image
-     - Stats section
-     - How It Works section
-     - Benefits section with SVG icons
-     - Testimonials slider with auto-play
-     - FAQ accordion
-     - CTA section
-
-#### `client/src/pages/About.jsx`
-
-**Purpose**: About page with company information and animated sections
-
-**Functions**:
-
-1. **`About()`** - Main component
-   - **State**:
-     - `isVisible` (array): Tracks visibility of sections for scroll animations
-     - `sectionsRef` (ref): References to section elements
-   - **Hooks Used**:
-     - `useState`: Manages section visibility
-     - `useRef`: Stores section references
-     - `useEffect`: Sets up Intersection Observer for scroll animations
-   - **Features**:
-     - Hero section with banner image
-     - Scroll-triggered animations
-     - Who We Are section
-     - Our Mission section
-     - What We Offer section with SVG icons
-     - Why Choose Us section with gradient cards
-
-#### `client/src/pages/Pricing.jsx`
-
-**Purpose**: Displays available products with pricing information
-
-**Functions**:
-
-1. **`Pricing()`** - Main component
-   - **State**:
-     - `products` (array): List of products
-     - `loading` (boolean): Loading state
-   - **Hooks Used**:
-     - `useState`: Manages products and loading state
-     - `useEffect`: Fetches products on mount
-   - **Functions**:
-     - `fetchProducts()`: Fetches products from API
-       - **Returns**: `Promise<void>`
-       - **API Call**: `GET /api/products`
-   - **Features**:
-     - Displays product cards
-     - Loading state
-     - Error handling
-
-#### `client/src/pages/Cart.jsx`
-
-**Purpose**: Shopping cart page with item management
-
-**Functions**:
-
-1. **`Cart()`** - Main component
-   - **Hooks Used**:
-     - `useCart()`: Accesses cart context
-   - **Features**:
-     - Displays cart items
-     - Quantity controls (+/- buttons)
-     - Remove item functionality
-     - Total price calculation
-     - Empty cart state
-     - Navigation to checkout or continue shopping
-
-#### `client/src/pages/Checkout.jsx`
-
-**Purpose**: Checkout page with email input and Stripe integration
-
-**Functions**:
-
-1. **`Checkout()`** - Main component
-   - **State**:
-     - `email` (string): User email address
-     - `loading` (boolean): Loading state during checkout
-     - `error` (string): Error message
-   - **Hooks Used**:
-     - `useState`: Manages form state
-     - `useEffect`: Redirects if cart is empty
-     - `useNavigate`: Navigation hook
-     - `useCart()`: Accesses cart context
-   - **Functions**:
-     - `handleCheckout(e)`: Handles checkout form submission
-       - **Parameters**: `e` (Event) - Form submit event
-       - **Returns**: `Promise<void>`
-       - **API Call**: `POST /api/create-checkout-session`
-       - **Flow**:
-         1. Validates email
-         2. Creates checkout session
-         3. Redirects to Stripe Checkout
-   - **Features**:
-     - Order summary display
-     - Email input validation
-     - Error handling
-     - Loading state
-     - Secure payment information
-
-#### `client/src/pages/Success.jsx`
-
-**Purpose**: Payment success confirmation page
-
-**Functions**:
-
-1. **`Success()`** - Main component
-   - **State**:
-     - `loading` (boolean): Loading state
-   - **Hooks Used**:
-     - `useState`: Manages loading state
-     - `useSearchParams`: Gets session ID from URL
-     - `useCart()`: Accesses cart context
-     - `useEffect`: Clears cart on successful payment
-   - **Features**:
-     - Success message
-     - Session ID display
-     - Next steps information
-     - Navigation links
-
-#### `client/src/pages/Contact.jsx`
-
-**Purpose**: Contact page with contact form (if implemented)
-
-**Note**: Contact page implementation may vary. Check the actual file for specific functions.
-
----
-
-### Frontend Context
-
-#### `client/src/context/CartContext.jsx`
-
-**Purpose**: Global cart state management using React Context API
-
-**Exports**:
-
-1. **`CartProvider({ children })`** - Context provider component
-   - **Props**: `children` (ReactNode) - Child components
-   - **State**:
-     - `cart` (array): Array of cart items
-       - Initialized from `localStorage` if available
-   - **Hooks Used**:
-     - `useState`: Manages cart state
-     - `useEffect`: Persists cart to localStorage
-   - **Functions Provided**:
-     - `addToCart(product)`: Adds product to cart or increments quantity
-       - **Parameters**: `product` (object) - Product object
-       - **Returns**: `void`
-       - **Logic**: 
-         - If product exists in cart, increment quantity
-         - Otherwise, add new item with quantity 1
-     - `removeFromCart(productId)`: Removes item from cart
-       - **Parameters**: `productId` (string) - Product ID to remove
-       - **Returns**: `void`
-     - `updateQuantity(productId, quantity)`: Updates item quantity
-       - **Parameters**: 
-         - `productId` (string) - Product ID
-         - `quantity` (number) - New quantity
-       - **Returns**: `void`
-       - **Logic**: If quantity <= 0, removes item from cart
-     - `clearCart()`: Empties the cart
-       - **Returns**: `void`
-     - `getTotalPrice()`: Calculates total cart price
-       - **Returns**: `number` - Total price
-       - **Formula**: Sum of (item.price * item.quantity) for all items
-     - `getTotalItems()`: Counts total items in cart
-       - **Returns**: `number` - Total item count
-       - **Formula**: Sum of item.quantity for all items
-   - **Persistence**: Cart is saved to `localStorage` with key `'licensePalCart'`
-
-2. **`useCart()`** - Custom hook to access cart context
-   - **Returns**: Cart context value object
-   - **Throws**: Error if used outside CartProvider
-   - **Usage**: `const { cart, addToCart, removeFromCart } = useCart()`
-
----
-
-### Backend Routes
-
-#### `server/routes/productRoutes.js`
-
-**Purpose**: Handles product-related API endpoints
-
-**Routes**:
-
-1. **`GET /api/products`** - Get all products
-   - **Handler**: `router.get('/', (req, res) => { ... })`
-   - **Response**:
-```json
-{
-  "success": true,
-  "products": [
-    {
-      "id": "admin",
-      "name": "Admin",
-           "price": 24.99,
-      "accountLimit": "Up to 5 Accounts",
-      "description": "...",
-      "features": {
-        "included": [...],
-        "excluded": [...]
-      }
-    },
-    {
-      "id": "pro",
-      "name": "Pro",
-           "price": 37.99,
-      ...
-    }
-  ]
-}
-```
-   - **Error Response**:
-     ```json
-     {
-       "success": false,
-       "message": "Error fetching products",
-       "error": "error message"
-     }
-     ```
-
-2. **`GET /api/products/:id`** - Get single product by ID
-   - **Handler**: `router.get('/:id', (req, res) => { ... })`
-   - **Parameters**: 
-     - `id` (string) - Product ID ('admin' or 'pro')
-   - **Response**:
-     ```json
-     {
-       "success": true,
-       "product": { ... }
-     }
-     ```
-   - **Error Response** (404):
-     ```json
-     {
-       "success": false,
-       "message": "Product not found"
-     }
-     ```
-
-#### `server/routes/checkoutRoutes.js`
-
-**Purpose**: Handles Stripe checkout session creation
-
-**Routes**:
-
-1. **`POST /api/create-checkout-session`** - Create Stripe checkout session
-   - **Handler**: `router.post('/create-checkout-session', async (req, res) => { ... })`
-   - **Request Body**:
-```json
-{
-  "items": [
-    {
-      "id": "admin",
-      "name": "Admin",
-           "price": 24.99,
-      "quantity": 1
-    }
-  ],
-  "userEmail": "customer@example.com"
-}
-```
-   - **Validation**:
-     - Checks if Stripe is configured
-     - Validates items array is not empty
-     - Validates email format
-     - Validates item prices
-   - **Process**:
-     1. Creates Stripe line items from cart items
-     2. Creates Stripe checkout session
-     3. Creates Order records in MongoDB (status: 'pending')
-     4. Returns checkout URL
-   - **Response**:
-```json
-{
-  "success": true,
-  "sessionId": "cs_test_...",
-  "url": "https://checkout.stripe.com/..."
-}
-```
-   - **Error Responses**:
-     - 500: Stripe not configured
-     - 400: Invalid items or email
-     - 500: Stripe API error
-
-#### `server/routes/webhookRoutes.js`
-
-**Purpose**: Handles Stripe webhook events
-
-**Routes**:
-
-1. **`POST /api/webhook`** - Stripe webhook endpoint
-   - **Handler**: `router.post('/', async (req, res) => { ... })`
-   - **Headers**: 
-     - `stripe-signature`: Webhook signature for verification
-   - **Body**: Raw JSON from Stripe (handled as raw body)
-   - **Process**:
-     1. Verifies webhook signature (if webhook secret configured)
-     2. Handles `checkout.session.completed` event:
-        - Finds orders with matching session ID
-        - Updates order status to 'completed'
-        - Generates license key
-        - Saves license to order
-        - Sends email to customer
-     3. Handles `payment_intent.succeeded` event (logs only)
-     4. Returns success response
-   - **Response**: `{ received: true }`
-   - **Error Response**: `{ error: "error message" }`
-
-#### `server/routes/licenseRoutes.js`
-
-**Purpose**: Handles license generation endpoints
-
-**Routes**:
-
-1. **`POST /api/license/generate`** - Generate license manually
-   - **Handler**: `router.post('/generate', async (req, res) => { ... })`
-   - **Request Body**:
-```json
-{
-  "product": "admin",
-  "orderId": "507f1f77bcf86cd799439011",
-  "userEmail": "customer@example.com"
-}
-```
-   - **Validation**:
-     - Checks if product and orderId are provided
-     - Verifies order exists
-     - Checks if license already generated
-   - **Process**:
-     1. Finds order by ID
-     2. Generates license key
-     3. Updates order with license key
-     4. Returns license key
-   - **Response**:
-```json
-{
-  "success": true,
-       "licenseKey": "CPANEL-ADMIN-...",
-       "isMock": false,
-       "message": "License generated successfully"
-     }
-     ```
-   - **Error Responses**:
-     - 400: Missing required fields
-     - 404: Order not found
-     - 500: License generation failed
-
----
-
-### Backend Services
-
-#### `server/services/cpanelService.js`
-
-**Purpose**: Handles cPanel license generation via API or mock generation
-
-**Exports**:
-
-1. **`generateLicense(product, orderId)`** - Generate cPanel license
-   - **Parameters**:
-     - `product` (string): Product type ('admin' or 'pro')
-     - `orderId` (ObjectId): MongoDB order ID
-   - **Returns**: `Promise<object>`
-     - **Success Response**:
-       ```javascript
-       {
-         success: true,
-         licenseKey: "CPANEL-ADMIN-...",
-         license: LicenseDocument,
-         isMock: false  // Only present if mock
-       }
-       ```
-   - **Process**:
-     1. Checks if `CPANEL_API_KEY` is configured
-     2. If configured:
-        - Makes POST request to `https://api.cpanel.net/partner/licenses`
-        - Sends: `{ package: product, ip: 'auto', term: 'monthly' }`
-        - Headers: `Authorization: Bearer {API_KEY}`
-        - Extracts license key from response
-        - Saves license to database
-     3. If not configured or API fails:
-        - Falls back to mock license generation
-   - **Error Handling**: Falls back to mock on API failure
-
-2. **`generateMockLicense(product, orderId)`** - Generate mock license (internal)
-   - **Parameters**:
-     - `product` (string): Product type
-     - `orderId` (ObjectId): MongoDB order ID
-   - **Returns**: `Promise<object>`
-   - **Process**:
-     1. Generates random string
-     2. Creates license key: `CPANEL-{PRODUCT}-{RANDOM}-{TIMESTAMP}`
-     3. Saves to database with status 'active'
-   - **Format**: `CPANEL-ADMIN-XYZ789-123456`
-
-#### `server/services/emailService.js`
-
-**Purpose**: Handles email sending for license delivery
-
-**Exports**:
-
-1. **`sendLicenseEmail(userEmail, licenseKey, product, amount)`** - Send license email
-   - **Parameters**:
-     - `userEmail` (string): Customer email address
-     - `licenseKey` (string): Generated license key
-     - `product` (string): Product type ('admin' or 'pro')
-     - `amount` (number): Order amount
-   - **Returns**: `Promise<object>`
-     - **Success Response**:
-       ```javascript
-       {
-         success: true,
-         messageId: "email message ID" or "console-log"
-       }
-       ```
-   - **Process**:
-     1. Checks if email credentials are configured
-     2. If configured:
-        - Creates Nodemailer transporter
-        - Sends HTML email with license key
-        - Includes product name and amount
-     3. If not configured:
-        - Logs email content to console
-        - Returns success with 'console-log' messageId
-   - **Email Content**:
-     - HTML email with styled template
-     - License key in highlighted box
-     - Product information
-     - Amount paid
-     - Support information
-
-2. **`createTransporter()`** - Create email transporter (internal)
-   - **Returns**: `Nodemailer Transporter | null`
-   - **Process**:
-     - Checks for `EMAIL_USER` and `EMAIL_PASS` env variables
-     - Creates transporter with SMTP settings
-     - Returns null if not configured
-
----
-
-### Database Models
-
-#### `server/models/Order.js`
-
-**Purpose**: Order schema for MongoDB
-
-**Schema**:
-
-```javascript
-{
-  userEmail: {
-    type: String,
-    required: true,
-    trim: true
-  },
-  product: {
-    type: String,
-    required: true,
-    enum: ['admin', 'pro']
-  },
-  amount: {
-    type: Number,
-    required: true
-  },
-  licenseKey: {
-    type: String,
-    default: null
-  },
-  paymentStatus: {
-    type: String,
-    enum: ['pending', 'completed', 'failed'],
-    default: 'pending'
-  },
-  stripeSessionId: {
-    type: String,
-    default: null
-  },
-  stripePaymentIntentId: {
-    type: String,
-    default: null
-  },
-  date: {
-    type: Date,
-    default: Date.now
-  },
-  createdAt: Date,  // Auto-generated
-  updatedAt: Date   // Auto-generated
-}
-```
-
-**Methods**: Standard Mongoose methods (save, find, findById, etc.)
-
-#### `server/models/License.js`
-
-**Purpose**: License schema for MongoDB
-
-**Schema**:
-
-```javascript
-{
-  licenseKey: {
-    type: String,
-    required: true,
-    unique: true
-  },
-  product: {
-    type: String,
-    required: true,
-    enum: ['admin', 'pro']
-  },
-  orderId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'Order',
-    required: true
-  },
-  status: {
-    type: String,
-    enum: ['active', 'suspended', 'expired'],
-    default: 'active'
-  },
-  ipAddress: {
-    type: String,
-    default: 'auto'
-  },
-  createdAt: Date,  // Auto-generated
-  updatedAt: Date   // Auto-generated
-}
-```
-
-**Methods**: Standard Mongoose methods
-
----
-
-### Main Server File
-
-#### `server/server.js`
-
-**Purpose**: Express server setup and configuration
-
-**Functions**:
-
-1. **Server Initialization**
-   - Creates Express app
-   - Sets up middleware (CORS, JSON parsing)
-   - Configures routes
-   - Connects to MongoDB
-   - Starts server
-
-2. **Middleware Setup**:
-   - `cors()`: Allows frontend origin
-   - `express.raw()`: For Stripe webhook (raw body)
-   - `express.json()`: JSON body parser
-   - `express.urlencoded()`: URL-encoded body parser
-
-3. **Routes**:
-   - `/api/products` → productRoutes
-   - `/api` → checkoutRoutes
-   - `/api/license` → licenseRoutes
-   - `/api/webhook` → webhookRoutes
-   - `/api/health` → Health check endpoint
-
-4. **MongoDB Connection**:
-   - Connects using `MONGO_URI` from environment
-   - Logs success/error
-   - Exits process on connection failure
-
-5. **Server Start**:
-   - Listens on `PORT` (default: 5000)
-   - Logs server URL
-
----
-
-### Main App File
-
-#### `client/src/App.jsx`
-
-**Purpose**: Main React application component with routing
-
-**Functions**:
-
-1. **`App()`** - Main component
-   - **Returns**: JSX application structure
-   - **Features**:
-     - Wraps app in `CartProvider`
-     - Wraps app in Stripe `Elements` provider
-     - Sets up React Router
-     - Defines all routes
-     - Includes Navbar and Footer
-     - Main content area with top padding for fixed navbar
-
-2. **Routes Defined**:
-   - `/` → Home
-   - `/about` → About
-   - `/contact` → Contact
-   - `/pricing` → Pricing
-   - `/cart` → Cart
-   - `/checkout` → Checkout
-   - `/success` → Success
-
-3. **Stripe Setup**:
-   - Loads Stripe with publishable key from env
-   - Wraps app in `Elements` provider
-
----
-
-## 🚀 Installation & Setup
+## Installation & Setup
 
 ### Prerequisites
+- Node.js 18+
+- MongoDB (local or Atlas)
+- Stripe account
+- Email service (SMTP)
 
-- **Node.js** (v16 or higher)
-- **MongoDB Atlas Account** (or local MongoDB)
-- **Stripe Account** (for payments)
-- **Git** (optional)
-
-### Step 1: Install Dependencies
-
+### 1. Clone the Repository
 ```bash
-# Install server dependencies
-cd server
-npm install
+git clone <repository-url>
+cd cpanel-license
+```
 
-# Install client dependencies
-cd ../client
+### 2. Install Dependencies
+
+**Backend:**
+```bash
+cd server
 npm install
 ```
 
-### Step 2: Environment Configuration
+**Frontend:**
+```bash
+cd client
+npm install
+```
 
-#### Server Configuration (`server/.env`)
+### 3. Configure Environment Variables
+
+Create `.env` files in both `server/` and `client/` directories (see [Environment Variables](#environment-variables)).
+
+### 4. Start Development Servers
+
+**Backend (runs on port 5000):**
+```bash
+cd server
+npm run dev
+```
+
+**Frontend (runs on port 5173):**
+```bash
+cd client
+npm run dev
+```
+
+### 5. Set Up Stripe Webhook (for local development)
+
+Use ngrok to expose your local server:
+```bash
+ngrok http 5000
+```
+
+Then add the ngrok URL to your Stripe webhook settings:
+- URL: `https://your-ngrok-url.ngrok.io/api/webhook`
+- Events: `checkout.session.completed`, `invoice.payment_succeeded`, `invoice.payment_failed`, `customer.subscription.deleted`
+
+---
+
+## Environment Variables
+
+### Server (.env)
 
 ```env
-# Server Port
+# Server
 PORT=5000
+NODE_ENV=development
 
-# MongoDB Connection
-MONGO_URI=mongodb+srv://user:password@cluster.mongodb.net/licensepal
+# MongoDB
+MONGODB_URI=mongodb://localhost:27017/licensepal
+# Or MongoDB Atlas:
+# MONGODB_URI=mongodb+srv://username:password@cluster.mongodb.net/licensepal
 
-# Stripe Configuration (REQUIRED)
-STRIPE_SECRET_KEY=sk_test_your_stripe_secret_key_here
-STRIPE_WEBHOOK_SECRET=whsec_your_webhook_secret_here
+# JWT
+JWT_SECRET=your-super-secret-jwt-key-change-this
 
-# cPanel API (Optional - mock licenses if not provided)
-CPANEL_API_KEY=your_cpanel_api_key_here
+# Stripe
+STRIPE_SECRET_KEY=sk_test_your_stripe_secret_key
+STRIPE_WEBHOOK_SECRET=whsec_your_webhook_secret
+STRIPE_ADMIN_PRICE_ID=price_xxx  # For subscription reactivation
+STRIPE_PRO_PRICE_ID=price_xxx    # For subscription reactivation
 
-# Email Configuration (Optional - logs to console if not provided)
-EMAIL_HOST=smtp.gmail.com
-EMAIL_PORT=587
-EMAIL_USER=your_email@gmail.com
-EMAIL_PASS=your_app_password
-
-# Frontend URL (for CORS and redirects)
+# Frontend URL (for redirects)
 FRONTEND_URL=http://localhost:5173
+
+# Email (SMTP)
+EMAIL_HOST=smtp.office365.com
+EMAIL_PORT=587
+EMAIL_USER=your-email@domain.com
+EMAIL_PASS=your-email-password
 ```
 
-#### Client Configuration (`client/.env`)
+### Client (.env)
 
 ```env
-# Stripe Publishable Key (REQUIRED)
-VITE_STRIPE_PUBLISHABLE_KEY=pk_test_your_stripe_publishable_key_here
-```
-
-### Step 3: Running the Application
-
-#### Development Mode
-
-**Terminal 1 - Backend:**
-```bash
-cd server
-npm run dev
-```
-
-**Terminal 2 - Frontend:**
-```bash
-cd client
-npm run dev
-```
-
-Open browser: `http://localhost:5173`
-
-#### Production Mode
-
-```bash
-# Build frontend
-cd client
-npm run build
-
-# Start server
-cd ../server
-npm start
+VITE_API_URL=http://localhost:5000
+VITE_STRIPE_PUBLISHABLE_KEY=pk_test_your_publishable_key
 ```
 
 ---
 
-## 📡 API Documentation
-
-### Base URL
-```
-http://localhost:5000/api
-```
-
-### Endpoints
-
-#### 1. Health Check
-```
-GET /api/health
-```
-**Response**: `{ status: 'OK', message: 'License Pal API is running' }`
-
-#### 2. Get Products
-```
-GET /api/products
-```
-**Response**: See [productRoutes.js](#serverroutesproductroutesjs)
-
-#### 3. Get Single Product
-```
-GET /api/products/:id
-```
-**Parameters**: `id` - Product ID ('admin' or 'pro')
-
-#### 4. Create Checkout Session
-```
-POST /api/create-checkout-session
-```
-**Request/Response**: See [checkoutRoutes.js](#serverroutescheckoutroutesjs)
-
-#### 5. Generate License
-```
-POST /api/license/generate
-```
-**Request/Response**: See [licenseRoutes.js](#serverrouteslicenseroutesjs)
-
-#### 6. Stripe Webhook
-```
-POST /api/webhook
-```
-**Headers**: `stripe-signature` required
-**Body**: Raw JSON from Stripe
-
----
-
-## 🔄 Application Flow
+## How the System Works
 
 ### Complete User Journey
 
 ```
-1. User visits website → Home page
-2. Clicks "View Pricing" → Pricing page
-3. Sees products (Admin & Pro) with features
-4. Clicks "Add to Cart" → Product added to cart (localStorage)
-5. Clicks cart icon → Cart page shows selected items
-6. Clicks "Proceed to Checkout" → Checkout page
-7. Enters email address → Required for license delivery
-8. Clicks "Proceed to Payment" → Redirected to Stripe Checkout
-9. Completes payment on Stripe → Redirected to Success page
-10. Stripe sends webhook → Backend processes payment
-11. Backend generates license → Via cPanel API (or mock)
-12. Backend sends email → License key delivered to customer
-13. Customer receives email → With license key and instructions
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                           COMPLETE USER JOURNEY                              │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+1. BROWSE PRODUCTS (/pricing)
+   └── View Admin and Pro licenses with pricing
+
+2. ADD TO CART
+   └── Select licenses and quantities
+   └── View cart summary
+
+3. PROCEED TO CHECKOUT
+   └── If NOT logged in → Redirect to /login?redirect=/checkout
+   └── If logged in → Continue to checkout page
+
+4. LOGIN OR SIGNUP (if needed)
+   ├── Signup requires:
+   │   ├── Email address
+   │   ├── Strong password (8+ chars, uppercase, lowercase, number, special char)
+   │   └── Agree to Terms of Service
+   └── After auth → Auto-redirect back to checkout
+
+5. CHECKOUT PAGE (/checkout)
+   ├── Email pre-filled from account
+   ├── Enter UNIQUE IP address for EACH license
+   ├── System checks for duplicate licenses:
+   │   ├── ✅ Different product on same IP → Allowed (upgrade/downgrade)
+   │   ├── ✅ Same product on different IP → Allowed
+   │   └── ❌ Same product on same IP → Blocked (already exists)
+   └── Click "Subscribe"
+
+6. STRIPE CHECKOUT
+   └── Secure payment page
+   └── Enter card details
+   └── Complete payment
+
+7. WEBHOOK PROCESSES PAYMENT
+   └── Creates Subscription records
+   └── Generates unique License Keys
+   └── Creates License records
+   └── Sends confirmation email
+
+8. SUCCESS PAGE (/success)
+   └── Payment confirmation
+   └── "Go to Dashboard" button → View license keys
+   └── Check email for license details
+
+9. USER DASHBOARD (/dashboard)
+   ├── Subscriptions Tab:
+   │   ├── View all subscriptions
+   │   ├── See license keys, IPs, billing dates
+   │   ├── Cancel subscription (active until period end)
+   │   └── Reactivate cancelled subscriptions
+   ├── Licenses Tab:
+   │   └── View all license keys with status
+   └── Orders Tab:
+       └── View order history
 ```
 
-### Technical Flow
+### Purchase Flow Diagram
 
 ```
-Frontend (React)
-    ↓
-User Action (Add to Cart)
-    ↓
-Cart Context (State Management)
-    ↓
-Checkout Request → Backend API
-    ↓
-Backend (Express)
-    ↓
-Creates Stripe Session → Stripe API
-    ↓
-Creates Order Record → MongoDB
-    ↓
-Returns Checkout URL → Frontend
-    ↓
-User Redirected → Stripe Checkout
-    ↓
-Payment Completed → Stripe Webhook
-    ↓
-Backend Receives Webhook
-    ↓
-Generates License → cPanel API
-    ↓
-Saves License → MongoDB
-    ↓
-Sends Email → Customer
+┌─────────────────────────────────────────────────────────────────────┐
+│                         PURCHASE FLOW                                │
+└─────────────────────────────────────────────────────────────────────┘
+
+User adds licenses to cart
+        │
+        ▼
+Click "Proceed to Checkout"
+        │
+        ▼
+┌───────────────────┐
+│ Is user logged in?│
+└───────────────────┘
+        │
+   No ──┴── Yes
+   │        │
+   ▼        │
+/login      │
+   │        │
+   ▼        │
+Login/Signup│
+   │        │
+   ▼        │
+Redirect ◄──┘
+        │
+        ▼
+Checkout Page
+        │
+        ▼
+Enter IP for each license
+        │
+        ▼
+┌─────────────────────────┐
+│ Check duplicate license │
+│ (same product + same IP)│
+└─────────────────────────┘
+        │
+  Found─┴─ Not Found
+   │           │
+   ▼           ▼
+Error      Continue
+Message         │
+                ▼
+        Stripe Checkout
+                │
+                ▼
+        Payment Success
+                │
+                ▼
+        Webhook Handler
+                │
+        ┌───────┴───────┐
+        ▼               ▼
+   Create           Generate
+ Subscription      License Key
+        │               │
+        └───────┬───────┘
+                │
+                ▼
+        Send Email
+                │
+                ▼
+        Success Page
+                │
+                ▼
+          Dashboard
+```
+
+### Monthly Renewal Flow
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                      MONTHLY RENEWAL FLOW                            │
+└─────────────────────────────────────────────────────────────────────┘
+
+DAY 1 OF BILLING CYCLE
+└── Subscription created, license generated
+
+7 DAYS BEFORE RENEWAL
+└── Renewal reminder email sent
+└── "Your card will be charged on [date]"
+
+3 DAYS BEFORE RENEWAL
+└── Warning email sent
+
+1 DAY BEFORE RENEWAL
+└── Final warning email sent
+
+RENEWAL DATE
+└── Stripe automatically charges card
+    │
+    ├── SUCCESS
+    │   └── Subscription period extended
+    │   └── License stays ACTIVE (same key)
+    │   └── No email sent (user already has key)
+    │
+    └── FAILURE
+        └── Subscription marked as "past_due"
+        └── After grace period: License SUSPENDED
+        └── User/Admin can reactivate
+```
+
+### Cancellation & Reactivation Flow
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                  CANCELLATION & REACTIVATION FLOW                    │
+└─────────────────────────────────────────────────────────────────────┘
+
+USER CLICKS "CANCEL SUBSCRIPTION"
+        │
+        ▼
+Subscription marked: cancelAtPeriodEnd = true
+        │
+        ▼
+Stripe subscription set to cancel at period end
+        │
+        ▼
+License STAYS ACTIVE until period ends
+        │
+        ▼
+┌─────────────────────────────────────┐
+│ User can REACTIVATE before period   │
+│ ends by clicking "Reactivate"       │
+│                                     │
+│ → Removes cancel flag               │
+│ → Continues auto-renewal            │
+└─────────────────────────────────────┘
+        │
+        ▼ (if not reactivated)
+        │
+AT PERIOD END
+        │
+        ▼
+Subscription status: "cancelled"
+License status: "suspended"
+        │
+        ▼
+┌─────────────────────────────────────┐
+│ User can still REACTIVATE           │
+│ (creates new Stripe subscription)   │
+│                                     │
+│ → Charged immediately               │
+│ → License reactivated               │
+│ → New billing cycle starts          │
+└─────────────────────────────────────┘
 ```
 
 ---
 
-## 🐛 Troubleshooting
+## Security Features
+
+### Password Requirements
+
+All passwords must meet these requirements:
+- ✅ Minimum 8 characters
+- ✅ At least one uppercase letter (A-Z)
+- ✅ At least one lowercase letter (a-z)
+- ✅ At least one number (0-9)
+- ✅ At least one special character (!@#$%^&*()_+-=[]{}|;':",./<>?)
+
+### Rate Limiting
+
+Protection against brute force attacks:
+- **Signup**: Maximum 5 attempts per 15 minutes per IP
+- **Login**: Maximum 10 attempts per 15 minutes per IP
+
+### Authentication Flow
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                     AUTHENTICATION SECURITY                          │
+└─────────────────────────────────────────────────────────────────────┘
+
+SIGNUP
+├── Email validation (format check)
+├── Password validation (8+ chars, uppercase, lowercase, number, special)
+├── Rate limiting (5 attempts/15 min)
+├── Terms of Service agreement required
+├── Password hashed with bcrypt (10 salt rounds)
+└── JWT token issued (30 day expiry)
+
+LOGIN
+├── Rate limiting (10 attempts/15 min)
+├── Email normalized to lowercase
+├── Password compared with bcrypt
+├── Generic error message (no user enumeration)
+└── JWT token issued (30 day expiry)
+
+PROTECTED ROUTES
+├── JWT token required in Authorization header
+├── Token verified on each request
+└── User role checked for admin routes
+```
+
+### Duplicate License Prevention
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                    DUPLICATE LICENSE RULES                           │
+└─────────────────────────────────────────────────────────────────────┘
+
+✅ ALLOWED:
+   • User has Admin license on IP 1.1.1.1
+     → Can buy Pro license on IP 1.1.1.1 (upgrade/downgrade)
+   
+   • User has Admin license on IP 1.1.1.1
+     → Can buy Admin license on IP 2.2.2.2 (different IP)
+
+❌ BLOCKED:
+   • User has Admin license on IP 1.1.1.1
+     → Cannot buy Admin license on IP 1.1.1.1 (duplicate)
+   
+   Reason: Existing license auto-renews, no need to repurchase
+```
+
+### Additional Security Measures
+
+- **JWT Tokens** - 30-day expiry, stored in localStorage
+- **Password Hashing** - bcrypt with 10 salt rounds
+- **Stripe Webhook Verification** - Signature verification required
+- **Admin Routes** - Protected by auth middleware + admin role check
+- **CORS** - Configured for frontend origin only
+- **Input Validation** - IP address format, email format validation
+- **Checkout Protection** - Requires authentication to access
+
+---
+
+## Database Models
+
+### User Model
+```javascript
+{
+  email: String (unique, lowercase, required),
+  password: String (hashed, min 8 chars, required),
+  name: String,
+  role: 'user' | 'admin' (default: 'user'),
+  emailVerified: Boolean (default: false),
+  createdAt: Date,
+  updatedAt: Date
+}
+```
+
+### Order Model
+```javascript
+{
+  userEmail: String (lowercase, required),
+  product: 'admin' | 'pro' (required),
+  amount: Number (required),
+  licenseKey: String,
+  paymentStatus: 'pending' | 'completed' | 'failed',
+  stripeSessionId: String,
+  stripePaymentIntentId: String,
+  ipAddress: String (required),
+  licenseIndex: Number,
+  emailSent: Boolean,
+  emailSentAt: Date,
+  emailError: String,
+  createdAt: Date,
+  updatedAt: Date
+}
+```
+
+### License Model
+```javascript
+{
+  licenseKey: String (unique, required),
+  product: 'admin' | 'pro' (required),
+  orderId: ObjectId (ref: Order, required),
+  status: 'active' | 'suspended' | 'expired',
+  ipAddress: String (required),
+  createdAt: Date,
+  updatedAt: Date
+}
+```
+
+### Subscription Model
+```javascript
+{
+  userEmail: String (lowercase, indexed, required),
+  product: 'admin' | 'pro' (required),
+  amount: Number (required),
+  licenseKey: String,
+  licenseId: ObjectId (ref: License),
+  ipAddress: String (required),
+  paymentMethod: 'automatic' | 'manual',
+  status: 'active' | 'past_due' | 'cancelled' | 'expired',
+  stripeSubscriptionId: String (indexed),
+  stripeCustomerId: String,
+  stripePaymentMethodId: String,
+  startDate: Date,
+  currentPeriodStart: Date,
+  currentPeriodEnd: Date,
+  nextBillingDate: Date,
+  purchaseDay: Number (1-31),
+  reminder7DaysSent: Boolean,
+  reminder3DaysSent: Boolean,
+  reminder1DaySent: Boolean,
+  canceledAt: Date,
+  cancelAtPeriodEnd: Boolean,
+  createdAt: Date,
+  updatedAt: Date
+}
+```
+
+---
+
+## API Endpoints
+
+### Authentication
+| Method | Endpoint | Description | Auth |
+|--------|----------|-------------|------|
+| POST | `/api/auth/signup` | Register new user | No |
+| POST | `/api/auth/login` | Login user | No |
+| GET | `/api/auth/me` | Get current user | Yes |
+| POST | `/api/auth/change-password` | Change password | Yes |
+
+### Checkout
+| Method | Endpoint | Description | Auth |
+|--------|----------|-------------|------|
+| POST | `/api/create-checkout-session` | Create Stripe checkout | No* |
+
+*Email required, duplicate license check performed
+
+### Webhook
+| Method | Endpoint | Description | Auth |
+|--------|----------|-------------|------|
+| POST | `/api/webhook` | Stripe webhook handler | Stripe Signature |
+
+### Dashboard (User)
+| Method | Endpoint | Description | Auth |
+|--------|----------|-------------|------|
+| GET | `/api/dashboard/licenses` | Get user's licenses | Yes |
+| GET | `/api/dashboard/subscriptions` | Get user's subscriptions | Yes |
+| GET | `/api/dashboard/orders` | Get user's orders | Yes |
+| GET | `/api/dashboard/stats` | Get user's stats | Yes |
+
+### Subscriptions
+| Method | Endpoint | Description | Auth |
+|--------|----------|-------------|------|
+| GET | `/api/subscription/:id` | Get subscription details | No |
+| POST | `/api/subscription/cancel/:id` | Cancel subscription | Yes |
+| POST | `/api/subscription/reactivate/:id` | Reactivate subscription | Yes |
+
+### Admin
+| Method | Endpoint | Description | Auth |
+|--------|----------|-------------|------|
+| GET | `/api/admin/stats` | Dashboard statistics | Admin |
+| GET | `/api/admin/users` | List all users | Admin |
+| GET | `/api/admin/users/:id` | Get user details | Admin |
+| PUT | `/api/admin/users/:id/role` | Update user role | Admin |
+| GET | `/api/admin/orders` | List all orders | Admin |
+| PUT | `/api/admin/orders/:id/status` | Update order status | Admin |
+| GET | `/api/admin/licenses` | List all licenses | Admin |
+| PUT | `/api/admin/licenses/:id/status` | Update license status | Admin |
+| GET | `/api/admin/subscriptions` | List all subscriptions | Admin |
+| PUT | `/api/admin/subscriptions/:id/status` | Update subscription status | Admin |
+
+### Products
+| Method | Endpoint | Description | Auth |
+|--------|----------|-------------|------|
+| GET | `/api/products` | Get available products | No |
+
+---
+
+## Stripe Integration
+
+### Webhook Events Handled
+
+| Event | Action |
+|-------|--------|
+| `checkout.session.completed` | Create subscriptions, generate licenses, send email |
+| `invoice.payment_succeeded` | Extend subscription period, keep license active |
+| `invoice.payment_failed` | Mark subscription as past_due |
+| `customer.subscription.deleted` | Expire subscription, suspend license |
+
+### Checkout Session Configuration
+
+```javascript
+{
+  mode: 'subscription',
+  payment_method_types: ['card'],
+  customer_email: 'user@example.com',
+  line_items: [
+    {
+      price_data: {
+        currency: 'usd',
+        product_data: {
+          name: 'Admin License',
+          description: 'cPanel Admin License - IP: 192.168.1.1'
+        },
+        recurring: { interval: 'month' },
+        unit_amount: 1500 // $15.00
+      },
+      quantity: 1
+    }
+  ],
+  metadata: {
+    userEmail: 'user@example.com',
+    licenseDetails: JSON.stringify([...])
+  }
+}
+```
+
+---
+
+## Email System
+
+### Email Types
+
+| Email | When Sent | Content |
+|-------|-----------|---------|
+| **Purchase Confirmation** | After successful payment | All license keys, IPs, prices, total |
+| **7-Day Reminder** | 7 days before renewal | Reminder that card will be charged |
+| **3-Day Warning** | 3 days before renewal | Urgent reminder |
+| **1-Day Warning** | 1 day before renewal | Final warning |
+
+### Email Configuration
+
+```env
+EMAIL_HOST=smtp.office365.com  # Or your SMTP host
+EMAIL_PORT=587
+EMAIL_USER=your-email@domain.com
+EMAIL_PASS=your-password
+```
+
+### Purchase Email Example
+
+```
+Subject: Your cPanel Licenses - License Pal
+
+Order Summary: 3 licenses
+Total: $45.00/month (auto-renews monthly)
+
+License 1: Admin
+  License Key: CPANEL-ADMIN-ABC123-XYZ789
+  Bound IP Address: 192.168.1.1
+  Price: $15.00/mo
+
+License 2: Admin  
+  License Key: CPANEL-ADMIN-DEF456-UVW012
+  Bound IP Address: 192.168.1.2
+  Price: $15.00/mo
+
+License 3: Pro
+  License Key: CPANEL-PRO-GHI789-RST345
+  Bound IP Address: 10.0.0.1
+  Price: $15.00/mo
+
+View your licenses: https://licensepal.co/dashboard
+```
+
+---
+
+## Subscription & Renewal System
+
+### Subscription States
+
+| Status | Description | User Can |
+|--------|-------------|----------|
+| `active` | Subscription is active, license works | Cancel |
+| `active` + `cancelAtPeriodEnd` | Set to cancel, still active | Reactivate |
+| `past_due` | Payment failed, grace period | Update payment |
+| `cancelled` | Subscription ended | Reactivate (new subscription) |
+| `expired` | Subscription ended, license suspended | Reactivate (new subscription) |
+
+### License States
+
+| Status | Description |
+|--------|-------------|
+| `active` | License is valid and working |
+| `suspended` | License suspended (payment failed/cancelled) |
+| `expired` | License no longer valid |
+
+### Reactivation Options
+
+**Option 1: Before Period Ends (Cancel Pending)**
+- User clicks "Reactivate"
+- Removes `cancelAtPeriodEnd` flag
+- Subscription continues normally
+- No immediate charge
+
+**Option 2: After Cancellation (Fully Cancelled)**
+- User clicks "Reactivate Subscription"
+- Creates new Stripe subscription
+- Immediate charge applied
+- License reactivated
+- New billing cycle starts
+
+---
+
+## Admin Panel
+
+### Dashboard (`/admin/dashboard`)
+- Total users, orders, licenses, subscriptions
+- Total revenue and recent revenue (30 days)
+- Active vs expired counts
+- Quick links to management pages
+
+### Users Management (`/admin/users`)
+- List all users with search
+- View user details (orders, licenses, subscriptions)
+- Promote user to admin
+
+### Orders Management (`/admin/orders`)
+- List all orders with filters
+- View order details
+- Update payment status
+
+### Licenses Management (`/admin/licenses`)
+- List all licenses with filters
+- Update license status (active/suspended/expired)
+
+### Subscriptions Management (`/admin/subscriptions`)
+- List all subscriptions with filters
+- Change status - When changed to "active", license is also reactivated
+- Reactivate cancelled subscriptions
+
+---
+
+## User Dashboard
+
+### Subscriptions Tab
+- View all active and cancelled subscriptions
+- See license key, IP address, amount
+- View next payment date
+- **Cancel subscription button** - Cancels at period end
+- **Reactivate button** - For cancelled subscriptions
+
+### Licenses Tab
+- View all license keys
+- See status (active/suspended)
+- IP address binding
+- Copy license key
+
+### Orders Tab
+- Order history
+- Payment status
+- License keys
+
+---
+
+## Deployment
+
+### Frontend (Netlify)
+
+1. Build the frontend:
+```bash
+cd client
+npm run build
+```
+
+2. Deploy to Netlify:
+- Connect GitHub repository
+- Build command: `npm run build`
+- Publish directory: `dist`
+- Add environment variables: `VITE_API_URL`, `VITE_STRIPE_PUBLISHABLE_KEY`
+
+### Backend (Azure App Service / Heroku / Railway)
+
+1. Set all environment variables
+2. Deploy server folder
+3. Ensure MongoDB connection
+4. Set up Stripe webhook URL
+
+### Webhook Configuration
+
+After deployment, update Stripe webhook URL:
+1. Go to Stripe Dashboard → Developers → Webhooks
+2. Add endpoint: `https://your-api-url.com/api/webhook`
+3. Select events:
+   - `checkout.session.completed`
+   - `invoice.payment_succeeded`
+   - `invoice.payment_failed`
+   - `customer.subscription.deleted`
+4. Copy webhook secret to `STRIPE_WEBHOOK_SECRET`
+
+---
+
+## Troubleshooting
 
 ### Common Issues
 
-1. **Stripe not configured**: Set `STRIPE_SECRET_KEY` in `server/.env`
-2. **MongoDB connection error**: Verify `MONGO_URI` in `server/.env`
-3. **CORS errors**: Check `FRONTEND_URL` matches client URL
-4. **Email not sending**: Configure email credentials or check console logs
-5. **Port conflicts**: Change `PORT` in `server/.env`
+#### Webhook Not Receiving Events
+1. Check ngrok is running (development)
+2. Verify webhook URL in Stripe dashboard
+3. Check `STRIPE_WEBHOOK_SECRET` is correct
+4. Ensure raw body is preserved for signature verification
 
-For detailed troubleshooting, see `TROUBLESHOOTING.md`
+#### Emails Not Sending
+1. Verify `EMAIL_USER` and `EMAIL_PASS` are set
+2. Check SMTP host and port
+3. For Office365: Enable SMTP AUTH in admin
+4. Check spam folder
 
----
+#### License Not Generated
+1. Check webhook logs for errors
+2. Verify MongoDB connection
+3. Check `cpanelService.js` for errors
 
-## 📝 Environment Variables Reference
+#### "Already have active license" Error
+- User is trying to buy the same license type on same IP
+- Solution: Cancel existing subscription first, or use different IP, or buy different license type
 
-### Server (.env)
-
-| Variable | Required | Description | Example |
-|----------|----------|-------------|---------|
-| `PORT` | No | Server port | `5000` |
-| `MONGO_URI` | Yes | MongoDB connection string | `mongodb+srv://...` |
-| `STRIPE_SECRET_KEY` | Yes | Stripe secret key | `sk_test_...` |
-| `STRIPE_WEBHOOK_SECRET` | No | Stripe webhook secret | `whsec_...` |
-| `CPANEL_API_KEY` | No | cPanel API key | `your_key` |
-| `EMAIL_HOST` | No | SMTP host | `smtp.gmail.com` |
-| `EMAIL_PORT` | No | SMTP port | `587` |
-| `EMAIL_USER` | No | Email username | `your@email.com` |
-| `EMAIL_PASS` | No | Email password | `app_password` |
-| `FRONTEND_URL` | No | Frontend URL for CORS | `http://localhost:5173` |
-
-### Client (.env)
-
-| Variable | Required | Description | Example |
-|----------|----------|-------------|---------|
-| `VITE_STRIPE_PUBLISHABLE_KEY` | Yes | Stripe publishable key | `pk_test_...` |
+#### Login Required at Checkout
+- This is by design - users must be logged in to purchase
+- After login, they are automatically redirected back to checkout
 
 ---
 
-## 🎓 Key Concepts
+## API Response Formats
 
-### React Context (Cart Management)
-- **Why**: Share cart state across components without prop drilling
-- **How**: `CartContext.jsx` creates context, `CartProvider` wraps app, components use `useCart()` hook
-- **Storage**: Cart saved to `localStorage` for persistence
+### Success Response
+```json
+{
+  "success": true,
+  "message": "Operation successful",
+  "data": { ... }
+}
+```
 
-### Stripe Checkout Flow
-1. **Session Creation**: Backend creates Stripe session
-2. **Redirect**: User goes to Stripe's hosted checkout
-3. **Payment**: User pays on Stripe's secure page
-4. **Webhook**: Stripe notifies backend of payment
-5. **Processing**: Backend generates license and sends email
-
-### MongoDB Models
-- **Order Model**: Tracks each purchase, links user email to product, stores payment status and license key
-- **License Model**: Stores license details, links to order, tracks license status
-
-### Error Handling
-- **Frontend**: Try-catch blocks around API calls, error messages displayed to user
-- **Backend**: Try-catch in all routes, specific error messages, detailed logging, graceful fallbacks
+### Error Response
+```json
+{
+  "success": false,
+  "message": "Error description",
+  "errors": ["Detailed error 1", "Detailed error 2"]
+}
+```
 
 ---
 
-## 🚀 Next Steps / Enhancements
+## License
 
-Potential improvements:
-- [ ] User authentication (login/register)
-- [ ] Order history page
-- [ ] Admin dashboard
-- [ ] Recurring subscriptions (monthly billing)
-- [ ] Multiple payment methods
-- [ ] License management dashboard
-- [ ] Email templates customization
-- [ ] Analytics and reporting
-- [ ] Multi-language support
-- [ ] Dark mode
+MIT License - See LICENSE file for details.
 
 ---
 
-## 📄 License
+## Support
 
-This project is licensed under the ISC License.
-
----
-
-**Built with ❤️ using React, Node.js, Express, MongoDB, and Stripe**
-
-*Last updated: 2024*
+For issues and feature requests, please open a GitHub issue or contact support@licensepal.co

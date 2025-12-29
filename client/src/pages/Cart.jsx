@@ -1,8 +1,20 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../context/CartContext'
+import { useAuth } from '../context/AuthContext'
 
 const Cart = () => {
   const { cart, removeFromCart, updateQuantity, getTotalPrice, clearCart } = useCart()
+  const { isAuthenticated } = useAuth()
+  const navigate = useNavigate()
+
+  const handleProceedToCheckout = () => {
+    if (!isAuthenticated) {
+      // Redirect to login with return URL to checkout
+      navigate('/login?redirect=/checkout')
+    } else {
+      navigate('/checkout')
+    }
+  }
 
   if (cart.length === 0) {
     return (
@@ -75,6 +87,20 @@ const Cart = () => {
         <p className="text-sm text-gray-500 mb-4">Billed monthly</p>
       </div>
 
+      {/* Login prompt for guests */}
+      {!isAuthenticated && (
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-6">
+          <div className="flex items-center space-x-3">
+            <svg className="w-5 h-5 text-amber-600 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <p className="text-sm text-amber-800">
+              You need to <Link to="/login?redirect=/checkout" className="font-semibold underline hover:text-amber-900">sign in</Link> or <Link to="/signup?redirect=/checkout" className="font-semibold underline hover:text-amber-900">create an account</Link> to proceed to checkout.
+            </p>
+          </div>
+        </div>
+      )}
+
       <div className="flex space-x-4">
         <Link
           to="/pricing"
@@ -82,12 +108,12 @@ const Cart = () => {
         >
           Continue Shopping
         </Link>
-        <Link
-          to="/checkout"
+        <button
+          onClick={handleProceedToCheckout}
           className="flex-1 text-center py-3 px-6 bg-primary text-white rounded-lg font-semibold hover:bg-primary-dark transition-colors"
         >
-          Proceed to Checkout
-        </Link>
+          {isAuthenticated ? 'Proceed to Checkout' : 'Sign in to Checkout'}
+        </button>
       </div>
     </div>
   )

@@ -1,18 +1,36 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useCart } from '../context/CartContext'
+import { useAuth } from '../context/AuthContext'
 import api from '../config/api'
 
 const Checkout = () => {
   const navigate = useNavigate()
   const { cart, getTotalPrice } = useCart()
+  const { isAuthenticated, user, loading: authLoading } = useAuth()
   const [email, setEmail] = useState('')
   const [licenseDetails, setLicenseDetails] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
+  // Redirect to login if not authenticated
+  useEffect(() => {
+    if (!authLoading && !isAuthenticated) {
+      navigate('/login?redirect=/checkout')
+    }
+  }, [isAuthenticated, authLoading, navigate])
+
+  // Pre-fill email from user account
+  useEffect(() => {
+    if (user?.email) {
+      setEmail(user.email)
+    }
+  }, [user])
+
   // Generate license detail entries for each license in cart
   useEffect(() => {
+    if (authLoading) return
+    
     if (cart.length === 0) {
       navigate('/pricing')
       return
@@ -126,6 +144,21 @@ const Checkout = () => {
         console.error('Server response:', err.response.data)
       }
     }
+  }
+
+  // Show loading while checking auth
+  if (authLoading) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12 text-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
+        <p className="mt-4 text-gray-600">Loading...</p>
+      </div>
+    )
+  }
+
+  // Redirect handled by useEffect, but prevent flash
+  if (!isAuthenticated) {
+    return null
   }
 
   if (cart.length === 0 || licenseDetails.length === 0) {
@@ -258,6 +291,30 @@ const Checkout = () => {
               <p className="mt-1">
                 Each license is bound to its specified IP address and can only be used on that server.
                 Make sure to enter the correct public IPv4 address for each server.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 mb-6">
+          <div className="flex items-start space-x-3">
+            <svg 
+              xmlns="http://www.w3.org/2000/svg" 
+              width="24" 
+              height="24" 
+              viewBox="0 0 24 24" 
+              className="flex-shrink-0 mt-0.5 text-gray-600"
+            >
+              <path 
+                fill="currentColor" 
+                d="M11 17h2v-6h-2zm1-8q.425 0 .713-.288T13 8t-.288-.712T12 7t-.712.288T11 8t.288.713T12 9m0 13q-2.075 0-3.9-.788t-3.175-2.137T2.788 15.9T2 12t.788-3.9t2.137-3.175T8.1 2.788T12 2t3.9.788t3.175 2.137T21.213 8.1T22 12t-.788 3.9t-2.137 3.175t-3.175 2.138T12 22"
+              />
+            </svg>
+            <div className="text-sm text-gray-700">
+              <p className="font-semibold">Upgrade or Downgrade</p>
+              <p className="mt-1">
+                You can purchase a different license type on the same IP to upgrade or downgrade your plan. 
+                However, you cannot purchase the same license type twice on the same IP address - your existing license will auto-renew.
               </p>
             </div>
           </div>

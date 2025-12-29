@@ -1,6 +1,7 @@
 import express from 'express';
 import Stripe from 'stripe';
 import Order from '../models/Order.js';
+import Subscription from '../models/Subscription.js';
 
 const router = express.Router();
 
@@ -101,13 +102,50 @@ router.post('/create-checkout-session', async (req, res) => {
       }
     }
 
-    // Check for duplicate IPs
+    // Check for duplicate IPs within the cart
     const ips = licensesToProcess.map(l => l.ipAddress?.trim());
     const duplicateIps = ips.filter((ip, idx) => ips.indexOf(ip) !== idx);
     if (duplicateIps.length > 0) {
       return res.status(400).json({
         success: false,
         message: `Each license must have a unique IP address. Duplicate IPs found: ${[...new Set(duplicateIps)].join(', ')}`
+      });
+    }
+
+    // Check for existing active subscriptions with the same IP and product type
+    // Users can buy different product types on the same IP (upgrade/downgrade)
+    // but cannot buy the same product type twice on the same IP
+    const existingLicenseConflicts = [];
+    
+    for (const license of licensesToProcess) {
+      const ip = license.ipAddress?.trim();
+      const productId = (license.productId || license.id || '').toLowerCase();
+      
+      // Check if there's an active subscription for this IP and product type
+      const existingSubscription = await Subscription.findOne({
+        ipAddress: ip,
+        product: productId,
+        status: { $in: ['active', 'past_due'] },
+        cancelAtPeriodEnd: { $ne: true } // Exclude subscriptions that are set to cancel
+      });
+      
+      if (existingSubscription) {
+        existingLicenseConflicts.push({
+          ip,
+          product: license.productName || license.name || productId,
+          existingProduct: existingSubscription.product
+        });
+      }
+    }
+    
+    if (existingLicenseConflicts.length > 0) {
+      const conflictMessages = existingLicenseConflicts.map(c => 
+        `${c.product} on IP ${c.ip}`
+      );
+      return res.status(400).json({
+        success: false,
+        message: `You already have an active license for: ${conflictMessages.join(', ')}. Your existing license will auto-renew. If you want to change your plan, please cancel the existing subscription first or choose a different license type to upgrade/downgrade.`,
+        conflicts: existingLicenseConflicts
       });
     }
 

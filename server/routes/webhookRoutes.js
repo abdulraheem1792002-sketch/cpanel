@@ -181,6 +181,28 @@ const handleSubscriptionCheckout = async (session) => {
 
     const userEmail = (session.metadata?.userEmail || session.customer_email || '').toLowerCase().trim();
     
+    // IDEMPOTENCY CHECK: Check if we've already processed this checkout session
+    const existingSubscription = await Subscription.findOne({
+      stripeSubscriptionId: session.subscription,
+      userEmail: userEmail
+    });
+
+    if (existingSubscription) {
+      console.log(`⚠️  Checkout session ${session.id} already processed. Skipping duplicate webhook.`);
+      return;
+    }
+
+    // Also check by session ID in orders to prevent duplicate processing
+    const completedOrders = await Order.find({
+      stripeSessionId: session.id,
+      paymentStatus: 'completed'
+    });
+
+    if (completedOrders.length > 0) {
+      console.log(`⚠️  Orders for session ${session.id} already completed. Skipping duplicate webhook.`);
+      return;
+    }
+
     // Parse license details from metadata
     let licenseDetails = [];
     try {
