@@ -10,7 +10,7 @@ const Home = () => {
     {
       name: 'Sarah Johnson',
       role: 'Hosting Provider',
-      content: 'License Pal made it so easy to get started. The instant delivery and great support made all the difference for our business.',
+      content: 'Cpanelforless made it so easy to get started. The instant delivery and great support made all the difference for our business.',
       rating: 5,
     },
     {
