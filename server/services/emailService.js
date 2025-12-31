@@ -177,7 +177,7 @@ export const sendLicenseEmail = async (userEmail, licenseKey, product, amount, i
     userEmail,
     [{
       productId: product,
-      productName: product === 'admin' ? 'Admin' : 'Pro',
+      productName: product === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud',
       licenseKey: licenseKey,
       ipAddress: ipAddress,
       price: amount
@@ -196,7 +196,7 @@ export const sendLicenseEmail = async (userEmail, licenseKey, product, amount, i
  */
 export const sendRenewalReminderEmail = async (userEmail, product, nextBillingDate, amount, paymentMethod) => {
   const transporter = createTransporter();
-  const productName = product === 'admin' ? 'Admin' : 'Pro';
+  const productName = product === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud';
   const daysUntilRenewal = Math.ceil((nextBillingDate - new Date()) / (1000 * 60 * 60 * 24));
 
   const emailContent = {
@@ -310,7 +310,7 @@ export const sendRenewalReminderEmail = async (userEmail, product, nextBillingDa
  */
 export const sendRenewalWarningEmail = async (userEmail, product, nextBillingDate, amount, paymentMethod) => {
   const transporter = createTransporter();
-  const productName = product === 'admin' ? 'Admin' : 'Pro';
+  const productName = product === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud';
 
   const emailContent = {
     from: `"Cpanelforless" <${process.env.EMAIL_USER || 'info@cpanelforless.com'}>`,
@@ -421,7 +421,7 @@ export const sendRenewalWarningEmail = async (userEmail, product, nextBillingDat
  */
 export const sendCancellationWarningEmail = async (userEmail, product, nextBillingDate, amount, paymentMethod) => {
   const transporter = createTransporter();
-  const productName = product === 'admin' ? 'Admin' : 'Pro';
+  const productName = product === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud';
 
   const emailContent = {
     from: `"Cpanelforless" <${process.env.EMAIL_USER || 'info@cpanelforless.com'}>`,

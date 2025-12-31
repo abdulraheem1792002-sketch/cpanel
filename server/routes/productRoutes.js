@@ -6,7 +6,7 @@ const router = express.Router();
 const products = [
   {
     id: 'admin',
-    name: 'Admin',
+    name: 'cPanel Admin Cloud',
     price: 24.99,
     accountLimit: 'Up to 5 Accounts',
     description: 'Created for small to mid-level agencies and businesses, application developers, and web designers only needing a few accounts.',
@@ -29,7 +29,7 @@ const products = [
   },
   {
     id: 'pro',
-    name: 'Pro',
+    name: 'cPanel Pro Cloud',
     price: 37.99,
     accountLimit: 'Up to 30 Accounts',
     description: 'Optimal for mid-level businesses and large, growing agencies. Centralized server management for your expanding web presence.',

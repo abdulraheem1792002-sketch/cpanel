@@ -36,10 +36,10 @@ const Footer = () => {
             <h4 className="font-semibold mb-4">Products</h4>
             <ul className="space-y-2 text-gray-400">
               <li>
-                <Link to="/pricing" className="hover:text-primary transition-colors">Admin License</Link>
+                <Link to="/pricing" className="hover:text-primary transition-colors">cPanel Admin Cloud</Link>
               </li>
               <li>
-                <Link to="/pricing" className="hover:text-primary transition-colors">Pro License</Link>
+                <Link to="/pricing" className="hover:text-primary transition-colors">cPanel Pro Cloud</Link>
               </li>
             </ul>
           </div>

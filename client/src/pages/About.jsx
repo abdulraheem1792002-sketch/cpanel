@@ -122,7 +122,7 @@ const About = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {[
                 { 
-                  title: 'Admin License', 
+                  title: 'cPanel Admin Cloud', 
                   desc: 'Perfect for small to mid-level agencies (up to 5 accounts)', 
                   icon: (
                     <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -131,7 +131,7 @@ const About = () => {
                   )
                 },
                 { 
-                  title: 'Pro License', 
+                  title: 'cPanel Pro Cloud', 
                   desc: 'Ideal for growing businesses (up to 30 accounts)', 
                   icon: (
                     <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">

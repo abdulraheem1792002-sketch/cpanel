@@ -226,7 +226,7 @@ const handleSubscriptionCheckout = async (session) => {
 
       licenseDetails = orders.map(order => ({
         productId: order.product,
-        productName: order.product === 'admin' ? 'Admin' : 'Pro',
+        productName: order.product === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud',
         price: order.amount,
         ipAddress: order.ipAddress
       }));
@@ -295,7 +295,7 @@ const handleSubscriptionCheckout = async (session) => {
 
         generatedLicenses.push({
           productId: productId,
-          productName: productId === 'admin' ? 'Admin' : 'Pro',
+          productName: productId === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud',
           licenseKey: licenseResult.licenseKey,
           ipAddress: ipAddress,
           price: license.price || 0

@@ -421,7 +421,7 @@ const Dashboard = () => {
                             <tr key={subId}>
                               <td className="px-6 py-4 whitespace-nowrap">
                                 <div className="text-sm font-medium text-gray-900">
-                                  {sub.product === 'admin' ? 'Admin' : 'Pro'} License
+                                  {sub.product === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud'}
                                 </div>
                                 {sub.licenseKey && (
                                   <div className="text-xs text-gray-500 font-mono truncate max-w-[150px]" title={sub.licenseKey}>
@@ -498,7 +498,7 @@ const Dashboard = () => {
                           <div className="flex justify-between items-start">
                             <div className="flex-1">
                               <h3 className="font-semibold text-lg">
-                                {sub.product === 'admin' ? 'Admin' : 'Pro'} License Subscription
+                                {sub.product === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud'} Subscription
                               </h3>
                               <div className="mt-2 space-y-1">
                                 <p className="text-sm">
@@ -632,7 +632,7 @@ const Dashboard = () => {
                         <div className="flex justify-between items-start">
                           <div className="flex-1">
                             <h3 className="font-semibold text-lg">
-                              {order.product === 'admin' ? 'Admin' : 'Pro'} License
+                              {order.product === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud'}
                             </h3>
                             <div className="mt-2 space-y-1">
                               <p className="text-sm">

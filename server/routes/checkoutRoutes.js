@@ -113,6 +113,7 @@ router.post('/create-checkout-session', async (req, res) => {
     }
 
     // Check for existing active subscriptions with the same IP and product type
+    // Only check subscriptions for the current user (by email)
     // Users can buy different product types on the same IP (upgrade/downgrade)
     // but cannot buy the same product type twice on the same IP
     const existingLicenseConflicts = [];
@@ -121,8 +122,9 @@ router.post('/create-checkout-session', async (req, res) => {
       const ip = license.ipAddress?.trim();
       const productId = (license.productId || license.id || '').toLowerCase();
       
-      // Check if there's an active subscription for this IP and product type
+      // Check if there's an active subscription for this IP and product type for THIS USER ONLY
       const existingSubscription = await Subscription.findOne({
+        userEmail: normalizedEmail, // Only check subscriptions for the current user
         ipAddress: ip,
         product: productId,
         status: { $in: ['active', 'past_due'] },

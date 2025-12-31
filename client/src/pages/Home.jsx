@@ -70,7 +70,7 @@ const Home = () => {
         {/* Overlay for better text readability */}
         <div className="absolute inset-0 bg-black bg-opacity-40"></div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h1 className="text-5xl font-bold mb-6">Welcome to License Pal</h1>
+          <h1 className="text-5xl font-bold mb-6">Welcome to Cpanelforless</h1>
           <p className="text-xl mb-8 max-w-2xl mx-auto">
             Your trusted source for cPanel licenses. Get the best deals on Admin and Pro licenses 
             with instant delivery and 24/7 support.
@@ -87,7 +87,7 @@ const Home = () => {
       {/* Features Section */}
       <section className="py-16 bg-gray-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 className="text-3xl font-bold text-center mb-12">Why Choose License Pal?</h2>
+          <h2 className="text-3xl font-bold text-center mb-12">Why Choose Cpanelforless?</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             <div className="bg-white p-6 rounded-lg shadow-md text-center">
               <div className="flex justify-center mb-4">
