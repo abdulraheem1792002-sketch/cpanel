@@ -1,5 +1,101 @@
 import axios from 'axios';
+import { XMLParser } from 'fast-xml-parser';
 import License from '../models/License.js';
+
+/**
+ * Register/Authenticate with cPanel Partner API to get an API key
+ * Uses XMLregisterAuth.cgi endpoint with Basic Auth (username/password)
+ * Based on official cPanel Postman collection
+ * @param {string} userEmail - Partner account email (username for Basic Auth)
+ * @param {string} password - Partner account password (for Basic Auth)
+ * @param {string} pickupPhrase - Pickup phrase/passphrase
+ * @param {string} service - Service name (should be 'M2API' per official docs)
+ * @returns {Promise<string>} API key from the registration response
+ */
+const getApiKeyFromRegistration = async (userEmail, password, pickupPhrase, service = 'M2API') => {
+  try {
+    const params = new URLSearchParams({
+      user: userEmail,
+      pickup: pickupPhrase,
+      service: service
+    });
+
+    // Create Basic Auth header (username:password base64 encoded)
+    const basicAuth = Buffer.from(`${userEmail}:${password}`).toString('base64');
+
+    console.log('🔐 Registering with cPanel Partner API to get API key...');
+    console.log(`   User: ${userEmail}`);
+    console.log(`   Service: ${service}`);
+    console.log(`   Using Basic Auth (as per official cPanel API)`);
+
+    const response = await axios.get(
+      `https://manage2.cpanel.net/XMLregisterAuth.cgi?${params.toString()}`,
+      {
+        headers: {
+          'Accept': 'application/json, application/xml, text/xml',
+          'Authorization': `Basic ${basicAuth}` // REQUIRED: Basic Auth with username:password
+        }
+      }
+    );
+
+    // Parse response - API may return XML even with output=JSON
+    let responseData = response.data;
+    
+    // If response is XML string, parse it
+    if (typeof responseData === 'string' && responseData.trim().startsWith('<')) {
+      const parser = new XMLParser();
+      responseData = parser.parse(responseData);
+    }
+
+    // Check for XML format response (XMLregisterAuth element)
+    if (responseData.XMLregisterAuth) {
+      const xmlResponse = responseData.XMLregisterAuth;
+      
+      // Check status - "1" means success, "0" means failure
+      if (xmlResponse.status === '0' || xmlResponse.status === 0) {
+        const reason = xmlResponse.reason || 'Registration failed';
+        throw new Error(`cPanel Registration Error: ${reason}`);
+      }
+      
+      // Extract API key from XML response
+      const apiKey = xmlResponse.key;
+      if (!apiKey) {
+        throw new Error(`cPanel Registration Error: No API key returned. Reason: ${xmlResponse.reason || 'Unknown'}`);
+      }
+      
+      console.log('✅ Successfully registered and obtained API key');
+      return apiKey;
+    }
+
+    // Try JSON format response
+    const apiKey = responseData.key || responseData.api_key;
+    if (!apiKey) {
+      throw new Error('No API key returned from cPanel registration');
+    }
+
+    console.log('✅ Successfully registered and obtained API key');
+    return apiKey;
+  } catch (error) {
+    const errorResponse = error.response?.data;
+    console.error('❌ cPanel Registration Error:', errorResponse || error.message);
+    
+    // Parse XML error response if present
+    if (typeof errorResponse === 'string' && errorResponse.trim().startsWith('<')) {
+      try {
+        const parser = new XMLParser();
+        const parsedError = parser.parse(errorResponse);
+        if (parsedError.XMLregisterAuth) {
+          const reason = parsedError.XMLregisterAuth.reason || 'Registration failed';
+          throw new Error(`cPanel Registration Error: ${reason}`);
+        }
+      } catch (parseError) {
+        // If parsing fails, use original error
+      }
+    }
+    
+    throw error;
+  }
+};
 
 /**
  * Generate a cPanel license using the Partner API
@@ -9,7 +105,11 @@ import License from '../models/License.js';
  * @param {string} ipAddress - The server IP address (REQUIRED - cPanel API mandates this)
  */
 export const generateLicense = async (product, orderId, ipAddress) => {
-  const apiKey = process.env.CPANEL_API_KEY;
+  let apiKey = process.env.CPANEL_API_KEY;
+  const cpanelUser = process.env.CPANEL_USER; // Partner account email (username for Basic Auth)
+  const cpanelPassword = process.env.CPANEL_PASSWORD; // Partner account password (for Basic Auth)
+  const cpanelPickup = process.env.CPANEL_PICKUP; // Pickup phrase/passphrase
+  const cpanelService = process.env.CPANEL_SERVICE || 'M2API'; // Service name (M2API per official docs)
 
   // IP address is MANDATORY for cPanel API - validate it first
   if (!ipAddress || !ipAddress.trim()) {
@@ -24,31 +124,157 @@ export const generateLicense = async (product, orderId, ipAddress) => {
 
   const trimmedIP = ipAddress.trim();
 
-  // If no API key, generate a mock license
+  // If no API key but we have user email, password, and pickup phrase, try to get API key from registration
+  if ((!apiKey || apiKey === 'your_cpanel_api_key') && cpanelUser && cpanelPassword && cpanelPickup) {
+    console.log('🔑 No API key found, attempting to get one via registration...');
+    try {
+      apiKey = await getApiKeyFromRegistration(cpanelUser, cpanelPassword, cpanelPickup, cpanelService);
+      console.log('✅ API key obtained successfully via registration');
+    } catch (regError) {
+      console.error('❌ Failed to get API key via registration:', regError.message);
+      console.log('⚠️  Falling back to mock license generation');
+      return generateMockLicense(product, orderId, trimmedIP);
+    }
+  }
+
+  // If still no API key, generate a mock license
   if (!apiKey || apiKey === 'your_cpanel_api_key') {
-    console.log('⚠️  Using mock license generation (CPANEL_API_KEY not configured)');
+    console.log('⚠️  Using mock license generation (CPANEL_API_KEY not configured and registration failed)');
     return generateMockLicense(product, orderId, trimmedIP);
   }
 
   try {
-    // Call cPanel Partner API
-    // NOTE: The 'ip' parameter is MANDATORY - cPanel API requires the server IP address
-    const response = await axios.post(
-      'https://api.cpanel.net/partner/licenses',
-      {
-        package: product, // 'admin' or 'pro'
-        ip: trimmedIP, // REQUIRED: Server IP address where cPanel license will be used
-        term: 'monthly'
-      },
+    // Call cPanel Partner API - Official XMLlicenseAdd.cgi endpoint
+    // Based on cPanel Partner API documentation:
+    // Required parameters: apikey, packageid (numeric ID), ip, term
+    // The API expects packageid (numeric) not package (text)
+    
+    // Map product names to package IDs
+    // IMPORTANT: These IDs are account-specific! Get them from XMLlicenseInfo.cgi
+    // Based on your account:
+    // - "admin" = packageid 21159
+    // - "pro" = packageid 21163 (cPanel Pro Cloud)
+    // You can override these via environment variables if needed
+    const packageIdMap = {
+      'admin': process.env.CPANEL_PACKAGE_ID_ADMIN || '21159', // Admin package ID
+      'pro': process.env.CPANEL_PACKAGE_ID_PRO || '21163' // cPanel Pro Cloud
+    };
+    
+    const packageId = packageIdMap[product.toLowerCase()];
+    if (!packageId) {
+      throw new Error(`Invalid product type: ${product}. Must be 'admin' or 'pro'`);
+    }
+    
+    // Build query parameters according to official cPanel API specification
+    // IMPORTANT: The API expects 'packageid' (numeric), not 'package' (text)
+    const params = new URLSearchParams({
+      apikey: apiKey, // API key obtained from XMLregisterAuth.cgi
+      packageid: packageId, // REQUIRED: Numeric package ID (not text like 'admin' or 'pro')
+      ip: trimmedIP, // REQUIRED: Server IP address
+      term: 'monthly' // License term
+    });
+
+    // Add user email if available (may be required for some Partner accounts)
+    if (cpanelUser) {
+      params.append('user', cpanelUser);
+    }
+
+    console.log('🔑 Calling cPanel XMLlicenseAdd.cgi API...');
+    console.log(`   Endpoint: https://manage2.cpanel.net/XMLlicenseAdd.cgi`);
+    console.log(`   Parameters: apikey=[HIDDEN], packageid=${packageId} (product: ${product}), ip=${trimmedIP}, term=monthly`);
+    console.log(`   User: ${cpanelUser || 'Not provided'}`);
+    console.log(`   Note: Using 'packageid' parameter (numeric ID) instead of 'package' (text)`);
+
+    // Make GET request to XMLlicenseAdd.cgi
+    // Official cPanel API format: GET with query parameters, no special auth headers needed
+    // The 'apikey' parameter from XMLregisterAuth is used for authentication
+    const response = await axios.get(
+      `https://manage2.cpanel.net/XMLlicenseAdd.cgi?${params.toString()}`,
       {
         headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json'
+          'Accept': 'application/json, application/xml, text/xml'
         }
       }
     );
 
-    const licenseKey = response.data.license_key || response.data.key || response.data.license;
+    // Parse response - API may return XML even with output=JSON
+    let responseData = response.data;
+    
+    // Log raw response for debugging
+    console.log('📥 Raw API response:', typeof responseData === 'string' ? responseData.substring(0, 200) : JSON.stringify(responseData).substring(0, 200));
+    
+    // If response is XML string, parse it
+    if (typeof responseData === 'string' && responseData.trim().startsWith('<')) {
+      const parser = new XMLParser({
+        ignoreAttributes: false,
+        attributeNamePrefix: '',
+        parseAttributeValue: true
+      });
+      responseData = parser.parse(responseData);
+      console.log('📄 Parsed XML response structure:', JSON.stringify(responseData, null, 2));
+    }
+
+    // Check for XML format response (XMLlicenseAdd element)
+    if (responseData.XMLlicenseAdd) {
+      const xmlResponse = responseData.XMLlicenseAdd;
+      
+      // Check status - "1" means success, "0" means failure
+      if (xmlResponse.status === '0' || xmlResponse.status === 0) {
+        const reason = xmlResponse.reason || 'Unknown error';
+        throw new Error(`cPanel API Error: ${reason}`);
+      }
+      
+      // Extract license key from XML response
+      // The API returns 'licenseid' (e.g., "96070601"), format it as "L" + licenseid (e.g., "L96070601")
+      // This matches the license naming convention in XMLlicenseInfo
+      const licenseId = xmlResponse.licenseid || xmlResponse.license_id;
+      if (!licenseId) {
+        // Fallback to other possible field names
+        const licenseKey = xmlResponse.key || xmlResponse.license_key || xmlResponse.license;
+        if (!licenseKey) {
+          console.error('Full XML response:', xmlResponse);
+          throw new Error(`cPanel API Error: No license ID or key returned. Response: ${JSON.stringify(xmlResponse)}`);
+        }
+        // If we got a key but not licenseid, use the key as-is
+        const license = await License.create({
+          licenseKey,
+          product,
+          orderId,
+          status: 'active',
+          ipAddress: trimmedIP
+        });
+
+        return {
+          success: true,
+          licenseKey,
+          license
+        };
+      }
+      
+      // Format license key as "L" + licenseid (e.g., "L96070601")
+      const licenseKey = `L${licenseId}`;
+      
+      console.log(`✅ License created successfully: ${licenseKey} (ID: ${licenseId})`);
+      
+      // Save license to database with the IP address it's bound to
+      const license = await License.create({
+        licenseKey,
+        product,
+        orderId,
+        status: 'active',
+        ipAddress: trimmedIP
+      });
+
+      return {
+        success: true,
+        licenseKey,
+        license,
+        licenseId: licenseId // Also return the numeric license ID
+      };
+    }
+
+    // Try JSON format response (fallback)
+    const licenseKey = responseData.license_key || responseData.key || responseData.license || (responseData.licenseid ? `L${responseData.licenseid}` : null);
 
     if (!licenseKey) {
       throw new Error('No license key returned from cPanel API');
@@ -69,17 +295,80 @@ export const generateLicense = async (product, orderId, ipAddress) => {
       license
     };
   } catch (error) {
-    console.error('cPanel API Error:', error.response?.data || error.message);
+    // Log full error details for debugging
+    const errorResponse = error.response?.data;
+    const errorMessage = error.message || 'Unknown error';
+    const statusCode = error.response?.status;
+    
+    console.error('❌ cPanel API Error:', errorResponse || errorMessage);
+    console.error('Full error details:', {
+      status: statusCode,
+      statusText: error.response?.statusText,
+      data: errorResponse,
+      message: errorMessage
+    });
+    
+    // Parse XML error response if present
+    let parsedReason = '';
+    if (typeof errorResponse === 'string' && errorResponse.trim().startsWith('<')) {
+      try {
+        const parser = new XMLParser();
+        const parsedError = parser.parse(errorResponse);
+        if (parsedError.XMLlicenseAdd) {
+          const xmlError = parsedError.XMLlicenseAdd;
+          parsedReason = xmlError.reason || xmlError.message || '';
+          
+          // Log detailed error for debugging
+          console.error('cPanel API XML Error Response:', {
+            status: xmlError.status,
+            reason: parsedReason,
+            fullResponse: xmlError
+          });
+        }
+      } catch (parseError) {
+        // If parsing fails, use original error
+        console.error('Error parsing XML response:', parseError);
+      }
+    }
+    
+    // Handle 401 Unauthorized errors with helpful messages
+    if (statusCode === 401) {
+      const authErrorMsg = parsedReason || 'Authentication failed';
+      console.error('\n🔐 AUTHENTICATION ERROR DETECTED');
+      console.error('Possible causes:');
+      console.error('  1. Invalid or expired API key');
+      console.error('  2. API key format is incorrect');
+      console.error('  3. API key does not have permission for license generation');
+      console.error('  4. Missing user email (may be required for Partner API)');
+      console.error('\n💡 Solutions to try:');
+      console.error('  - Verify CPANEL_API_KEY in your .env file');
+      console.error('  - Check if your API key is a Partner API key (not WHM access hash)');
+      console.error('  - Try adding CPANEL_USER (your Partner account email) to .env');
+      console.error('  - Verify the API key has license generation permissions');
+      console.error(`\nError reason: ${authErrorMsg || 'Unauthorized (401)'}\n`);
+      
+      throw new Error(`cPanel API Authentication Failed (401): ${authErrorMsg || 'Invalid API key or insufficient permissions. Please verify your CPANEL_API_KEY in .env file.'}`);
+    }
     
     // Check if error is related to IP address requirement
-    if (error.response?.data) {
-      const errorData = error.response.data;
+    if (errorResponse) {
+      const errorData = typeof errorResponse === 'object' ? errorResponse : { message: errorResponse };
       if (errorData.message && (errorData.message.includes('ip') || errorData.message.includes('IP'))) {
         throw new Error(`cPanel API Error: ${errorData.message}. IP address is required for license generation.`);
       }
     }
     
-    // Fallback to mock if API fails (only for non-IP-related errors)
+    // For other errors, check if it's an authentication-related error
+    if (parsedReason && (parsedReason.toLowerCase().includes('auth') || parsedReason.toLowerCase().includes('key') || parsedReason.toLowerCase().includes('invalid') || parsedReason.toLowerCase().includes('unauthorized'))) {
+      throw new Error(`cPanel API Authentication Error: ${parsedReason}`);
+    }
+    
+    // For status="0" errors, throw with reason
+    if (parsedReason) {
+      throw new Error(`cPanel API Error: ${parsedReason}`);
+    }
+    
+    // Fallback to mock if API fails (only for non-authentication errors)
     console.log('⚠️  Falling back to mock license generation');
     return generateMockLicense(product, orderId, trimmedIP);
   }

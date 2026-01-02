@@ -6,6 +6,79 @@ import License from '../models/License.js';
 
 const router = express.Router();
 
+// POST /api/license/test - Simple test endpoint for Postman
+// This endpoint allows direct testing without requiring an order
+router.post('/test', async (req, res) => {
+  try {
+    const { product, ipAddress } = req.body;
+
+    // Validate required fields
+    if (!product) {
+      return res.status(400).json({
+        success: false,
+        message: 'Product is required (e.g., "admin" or "pro")'
+      });
+    }
+
+    if (!ipAddress) {
+      return res.status(400).json({
+        success: false,
+        message: 'IP address is required (e.g., "192.168.1.1")'
+      });
+    }
+
+    // Validate product type
+    if (product !== 'admin' && product !== 'pro') {
+      return res.status(400).json({
+        success: false,
+        message: 'Product must be either "admin" or "pro"'
+      });
+    }
+
+    // Generate a test orderId for this test endpoint
+    const testOrderId = `test-${Date.now()}`;
+
+    console.log('🧪 Test license generation request:');
+    console.log(`   Product: ${product}`);
+    console.log(`   IP Address: ${ipAddress}`);
+
+    // Generate license
+    const result = await generateLicense(product, testOrderId, ipAddress);
+
+    if (!result.success) {
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to generate license',
+        error: result.error || 'Unknown error'
+      });
+    }
+
+    res.json({
+      success: true,
+      licenseKey: result.licenseKey,
+      product: product,
+      ipAddress: ipAddress,
+      isMock: result.isMock || false,
+      message: result.isMock 
+        ? 'Mock license generated (cPanel API not configured or failed)' 
+        : 'License generated successfully from cPanel API',
+      license: result.license ? {
+        id: result.license._id,
+        status: result.license.status,
+        createdAt: result.license.createdAt
+      } : null
+    });
+  } catch (error) {
+    console.error('Test license generation error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error generating license',
+      error: error.message,
+      details: error.stack
+    });
+  }
+});
+
 // POST /api/license/generate
 router.post('/generate', async (req, res) => {
   try {
