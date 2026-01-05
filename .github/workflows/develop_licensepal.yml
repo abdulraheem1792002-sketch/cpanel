@@ -55,7 +55,7 @@ jobs:
         with:
           client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_DC07207E00034474BFDEF3E7D2D438F4 }}
           tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_BD6E8690E2B546BF9BA32791C947A557 }}
-          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_bc7dcc25-4408-4c95-b09c-005093d49181 }}
+          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_bc7dcc25_4408_4c95_b09c_005093d49181 }}
 
       - name: 'Deploy to Azure Web App'
         id: deploy-to-webapp
