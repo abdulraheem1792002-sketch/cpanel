@@ -61,25 +61,45 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 
 // Middleware
-// Normalize FRONTEND_URL by removing trailing slash for CORS
-const frontendUrl = process.env.FRONTEND_URL 
-  ? process.env.FRONTEND_URL.replace(/\/$/, '') // Remove trailing slash
-  : 'http://localhost:5173';
+// CORS Configuration - Support multiple origins
+// FRONTEND_URL can be a single URL or comma-separated list of URLs
+const getAllowedOrigins = () => {
+  const origins = [];
+  
+  // Add default localhost for development
+  origins.push('http://localhost:5173');
+  
+  // Parse FRONTEND_URL - can be single URL or comma-separated list
+  if (process.env.FRONTEND_URL) {
+    const urls = process.env.FRONTEND_URL.split(',').map(url => url.trim().replace(/\/$/, ''));
+    origins.push(...urls);
+  }
+  
+  // Remove duplicates and return
+  return [...new Set(origins)];
+};
+
+const allowedOrigins = getAllowedOrigins();
 
 app.use(cors({
   origin: (origin, callback) => {
     // Allow requests with no origin (like mobile apps or curl requests)
     if (!origin) return callback(null, true);
     
-    // Normalize both origin and frontendUrl by removing trailing slashes
+    // Normalize origin by removing trailing slash
     const normalizedOrigin = origin.replace(/\/$/, '');
-    const normalizedFrontend = frontendUrl.replace(/\/$/, '');
     
-    // Check if the normalized origin matches the allowed frontend URL
-    if (normalizedOrigin === normalizedFrontend) {
+    // Check if the normalized origin is in the allowed list
+    const isAllowed = allowedOrigins.some(allowed => {
+      const normalizedAllowed = allowed.replace(/\/$/, '');
+      return normalizedOrigin === normalizedAllowed;
+    });
+    
+    if (isAllowed) {
       callback(null, true);
     } else {
-      console.warn(`CORS blocked: ${origin} (normalized: ${normalizedOrigin}) does not match ${frontendUrl} (normalized: ${normalizedFrontend})`);
+      console.warn(`CORS blocked: ${origin} (normalized: ${normalizedOrigin})`);
+      console.warn(`Allowed origins: ${allowedOrigins.join(', ')}`);
       callback(new Error('Not allowed by CORS'));
     }
   },

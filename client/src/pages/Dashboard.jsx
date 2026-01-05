@@ -260,6 +260,28 @@ const Dashboard = () => {
     }
   }
 
+  const handleDownloadInvoice = async (subscriptionId) => {
+    try {
+      const response = await api.get(`/api/subscription/invoice/${subscriptionId}/download`, {
+        headers: { 'Authorization': `Bearer ${token}` },
+        responseType: 'blob'
+      })
+
+      // Create blob and download
+      const url = window.URL.createObjectURL(new Blob([response.data]))
+      const link = document.createElement('a')
+      link.href = url
+      link.setAttribute('download', `invoice-${subscriptionId}.pdf`)
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.URL.revokeObjectURL(url)
+    } catch (error) {
+      console.error('Error downloading invoice:', error)
+      showNotification('error', 'Download Failed', error.response?.data?.message || 'Failed to download invoice. Please try again.')
+    }
+  }
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -454,33 +476,45 @@ const Dashboard = () => {
                                 }
                               </td>
                               <td className="px-6 py-4 whitespace-nowrap text-sm">
-                                {sub.status === 'active' && !sub.cancelAtPeriodEnd && (
+                                <div className="flex items-center gap-3">
                                   <button
-                                    onClick={() => openCancelConfirmation(subId)}
-                                    disabled={isLoading}
-                                    className="text-red-600 hover:text-red-800 font-medium disabled:opacity-50"
+                                    onClick={() => handleDownloadInvoice(subId)}
+                                    className="text-blue-600 hover:text-blue-800 font-medium flex items-center gap-1"
+                                    title="Download Invoice"
                                   >
-                                    {isLoading ? 'Processing...' : 'Cancel'}
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                    </svg>
+                                    Invoice
                                   </button>
-                                )}
-                                {sub.cancelAtPeriodEnd && sub.status === 'active' && (
-                                  <button
-                                    onClick={() => openReactivateConfirmation(subId, false)}
-                                    disabled={isLoading}
-                                    className="text-green-600 hover:text-green-800 font-medium disabled:opacity-50"
-                                  >
-                                    {isLoading ? 'Processing...' : 'Reactivate'}
-                                  </button>
-                                )}
-                                {sub.status === 'cancelled' && (
-                                  <button
-                                    onClick={() => openReactivateConfirmation(subId, true)}
-                                    disabled={isLoading}
-                                    className="text-green-600 hover:text-green-800 font-medium disabled:opacity-50"
-                                  >
-                                    {isLoading ? 'Processing...' : 'Reactivate'}
-                                  </button>
-                                )}
+                                  {sub.status === 'active' && !sub.cancelAtPeriodEnd && (
+                                    <button
+                                      onClick={() => openCancelConfirmation(subId)}
+                                      disabled={isLoading}
+                                      className="text-red-600 hover:text-red-800 font-medium disabled:opacity-50"
+                                    >
+                                      {isLoading ? 'Processing...' : 'Cancel'}
+                                    </button>
+                                  )}
+                                  {sub.cancelAtPeriodEnd && sub.status === 'active' && (
+                                    <button
+                                      onClick={() => openReactivateConfirmation(subId, false)}
+                                      disabled={isLoading}
+                                      className="text-green-600 hover:text-green-800 font-medium disabled:opacity-50"
+                                    >
+                                      {isLoading ? 'Processing...' : 'Reactivate'}
+                                    </button>
+                                  )}
+                                  {sub.status === 'cancelled' && (
+                                    <button
+                                      onClick={() => openReactivateConfirmation(subId, true)}
+                                      disabled={isLoading}
+                                      className="text-green-600 hover:text-green-800 font-medium disabled:opacity-50"
+                                    >
+                                      {isLoading ? 'Processing...' : 'Reactivate'}
+                                    </button>
+                                  )}
+                                </div>
                               </td>
                             </tr>
                           )
@@ -543,6 +577,16 @@ const Dashboard = () => {
                               </div>
                             </div>
                             <div className="ml-4 flex flex-col gap-2">
+                              <button
+                                onClick={() => handleDownloadInvoice(subId)}
+                                className="px-4 py-2 text-sm font-medium text-blue-600 border border-blue-600 rounded-lg hover:bg-blue-50 transition-colors flex items-center justify-center gap-2"
+                                title="Download Invoice"
+                              >
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                </svg>
+                                Download Invoice
+                              </button>
                               {sub.status === 'active' && !sub.cancelAtPeriodEnd && (
                                 <button
                                   onClick={() => openCancelConfirmation(subId)}

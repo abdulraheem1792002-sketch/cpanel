@@ -1,7 +1,9 @@
 import express from 'express';
 import Stripe from 'stripe';
+import PDFDocument from 'pdfkit';
 import Subscription from '../models/Subscription.js';
 import License from '../models/License.js';
+import User from '../models/User.js';
 import { generateLicense } from '../services/cpanelService.js';
 import { sendLicenseEmail, sendRenewalReminderEmail, sendRenewalWarningEmail, sendCancellationWarningEmail } from '../services/emailService.js';
 
@@ -291,6 +293,297 @@ router.post('/update-payment-method/:subscriptionId', async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Error updating payment method',
+      error: error.message
+    });
+  }
+});
+
+// GET /api/subscription/invoice/:subscriptionId/download
+// Download invoice as PDF
+router.get('/invoice/:subscriptionId/download', async (req, res) => {
+  try {
+    const subscription = await Subscription.findById(req.params.subscriptionId)
+      .populate('licenseId');
+
+    if (!subscription) {
+      return res.status(404).json({
+        success: false,
+        message: 'Subscription not found'
+      });
+    }
+
+    // Get user information
+    const user = await User.findOne({ email: subscription.userEmail });
+
+    // Get Stripe payment information if available
+    let stripeTransactions = [];
+    const stripe = getStripe();
+    if (stripe && subscription.stripeSubscriptionId) {
+      try {
+        // Get all invoices for this subscription
+        const invoices = await stripe.invoices.list({
+          subscription: subscription.stripeSubscriptionId,
+          limit: 100
+        });
+
+        // Process each invoice to get payment information
+        for (const invoice of invoices.data) {
+          if (invoice.status === 'paid' && invoice.charge) {
+            try {
+              const charge = await stripe.charges.retrieve(invoice.charge);
+              stripeTransactions.push({
+                date: new Date(charge.created * 1000),
+                gateway: 'Stripe',
+                transactionId: charge.id,
+                amount: charge.amount / 100
+              });
+            } catch (chargeError) {
+              // If charge retrieval fails, use invoice data
+              if (invoice.amount_paid) {
+                stripeTransactions.push({
+                  date: new Date(invoice.created * 1000),
+                  gateway: 'Stripe',
+                  transactionId: invoice.charge || invoice.id,
+                  amount: invoice.amount_paid / 100
+                });
+              }
+            }
+          }
+        }
+
+        // Sort transactions by date (newest first)
+        stripeTransactions.sort((a, b) => b.date - a.date);
+      } catch (stripeError) {
+        console.log('Could not fetch Stripe invoice data:', stripeError.message);
+      }
+    }
+
+    // Create PDF document
+    const doc = new PDFDocument({ margin: 50, size: 'A4' });
+    
+    // Set response headers
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="invoice-${subscription._id}.pdf"`);
+    
+    // Pipe PDF to response
+    doc.pipe(res);
+
+    // Company Information
+    const companyName = process.env.COMPANY_NAME || 'LicensePal Limited';
+    const companyAddressRaw = process.env.COMPANY_ADDRESS || '1 Osterley Crescent|Isleworth, Middlesex, TW7 5LF|United Kingdom';
+    const companyAddress = companyAddressRaw.split('|').join('\n'); // Support | as line separator
+    const companyVAT = process.env.COMPANY_VAT || 'GB994225785';
+    const companyEmail = process.env.COMPANY_EMAIL || 'info@licensepal.co';
+
+    // Calculate sequential invoice number based on subscription creation order
+    // Count all subscriptions created before this one + 1
+    const subscriptionCount = await Subscription.countDocuments({
+      createdAt: { $lte: subscription.createdAt }
+    });
+    const invoiceNumber = subscriptionCount.toString().padStart(6, '0');
+    const invoiceDate = new Date(subscription.createdAt);
+    const dueDate = new Date(invoiceDate);
+    dueDate.setDate(dueDate.getDate() + 7); // 7 days from invoice date
+
+    // Determine invoice status - always show red banner for both PAID and UNPAID
+    const isPaid = subscription.status === 'active' && !subscription.cancelAtPeriodEnd && stripeTransactions.length > 0;
+    const invoiceStatus = isPaid ? 'PAID' : 'UNPAID';
+
+    // Header with logo area (left) and status banner (right)
+    const startY = 50;
+    doc.y = startY;
+
+    // Logo/Company name on left
+    doc.fontSize(16)
+       .fillColor('#333333')
+       .text('licensepal', 50, startY);
+
+    // Status banner on right (diagonal red banner)
+    const bannerWidth = 120;
+    const bannerHeight = 40;
+    const bannerX = doc.page.width - bannerWidth - 50;
+    const bannerY = startY - 10;
+    
+    // Draw diagonal banner
+    doc.save()
+       .translate(bannerX, bannerY)
+       .rotate(-15)
+       .rect(0, 0, bannerWidth, bannerHeight)
+       .fillColor('#DC2626') // Red color
+       .fill()
+       .restore();
+    
+    // Status text on banner
+    doc.fontSize(12)
+       .fillColor('#FFFFFF')
+       .text(invoiceStatus, bannerX + 20, bannerY + 12, { align: 'center', width: bannerWidth - 40 });
+
+    doc.y = startY + 30;
+
+    // Company details (Billed From) - without address
+    doc.fontSize(10)
+       .fillColor('#333333')
+       .text('Billed From:', 50, doc.y, { continued: false });
+    
+    doc.y += 15;
+    doc.text(companyName, 50, doc.y);
+    doc.y += 12;
+    doc.text(`VAT Number: ${companyVAT}`, 50, doc.y);
+    doc.y += 20;
+
+    // Invoice details (right side)
+    const rightX = doc.page.width - 200;
+    doc.fontSize(18)
+       .fillColor('#333333')
+       .text(`Invoice #${invoiceNumber}`, rightX, startY + 30, { width: 150 });
+    
+    doc.y = startY + 55;
+    doc.fontSize(10)
+       .text(`Invoice Date: ${invoiceDate.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })}`, rightX, doc.y, { width: 150 });
+    doc.y += 12;
+    doc.text(`Due Date: ${dueDate.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })}`, rightX, doc.y, { width: 150 });
+    doc.y += 25;
+
+    // Invoiced To section - without address
+    doc.fontSize(10)
+       .fillColor('#333333')
+       .text('Invoiced To:', 50, doc.y, { continued: false });
+    
+    doc.y += 15;
+    const customerName = user?.name || subscription.userEmail.split('@')[0];
+    const customerCompany = process.env.CUSTOMER_COMPANY || customerName;
+    doc.text(customerCompany, 50, doc.y);
+    doc.y += 12;
+    doc.text(subscription.userEmail, 50, doc.y);
+    doc.y += 20;
+
+    // Line Items Table
+    const tableTop = doc.y;
+    const tableLeft = 50;
+    const tableWidth = doc.page.width - 100;
+    const col1Width = tableWidth * 0.7; // Description column
+    const col2Width = tableWidth * 0.3; // Total column
+
+    // Table header
+    doc.fontSize(10)
+       .fillColor('#333333')
+       .text('Description', tableLeft, tableTop, { width: col1Width })
+       .text('Total', tableLeft + col1Width, tableTop, { width: col2Width, align: 'right' });
+    
+    doc.y += 2;
+    doc.moveTo(tableLeft, doc.y).lineTo(tableLeft + tableWidth, doc.y).stroke();
+    doc.y += 10;
+
+    // Line item
+    const productName = subscription.product === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud';
+    const periodStart = new Date(subscription.currentPeriodStart).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const periodEnd = new Date(subscription.currentPeriodEnd).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    
+    const lineItemDescription = `${productName} - ${subscription.ipAddress} (${periodStart} - ${periodEnd})\nMax Accounts: 5\nExtended Lifecycle Support (ELS): No`;
+    
+    doc.fontSize(9)
+       .fillColor('#666666')
+       .text(lineItemDescription, tableLeft, doc.y, { width: col1Width, lineGap: 3 });
+    
+    const lineItemHeight = doc.heightOfString(lineItemDescription, { width: col1Width, lineGap: 3 });
+    doc.text(`$${subscription.amount.toFixed(2)} USD`, tableLeft + col1Width, doc.y, { width: col2Width, align: 'right' });
+    
+    doc.y += lineItemHeight + 10;
+
+    // Summary section
+    const summaryTop = doc.y;
+    doc.moveTo(tableLeft, summaryTop).lineTo(tableLeft + tableWidth, summaryTop).stroke();
+    doc.y += 10;
+
+    const subTotal = subscription.amount;
+    const credit = 0.00;
+    const total = subTotal - credit;
+
+    doc.fontSize(9)
+       .fillColor('#333333')
+       .text('Sub Total:', tableLeft + col1Width, doc.y, { width: col2Width, align: 'right' });
+    doc.text(`$${subTotal.toFixed(2)} USD`, tableLeft + col1Width, doc.y + 1, { width: col2Width, align: 'right' });
+    doc.y += 12;
+
+    doc.text('Credit:', tableLeft + col1Width, doc.y, { width: col2Width, align: 'right' });
+    doc.text(`$${credit.toFixed(2)} USD`, tableLeft + col1Width, doc.y + 1, { width: col2Width, align: 'right' });
+    doc.y += 12;
+
+    doc.fontSize(10)
+       .fillColor('#333333')
+       .text('Total:', tableLeft + col1Width, doc.y, { width: col2Width, align: 'right' });
+    doc.fontSize(11)
+       .text(`$${total.toFixed(2)} USD`, tableLeft + col1Width, doc.y + 1, { width: col2Width, align: 'right' });
+    doc.y += 25;
+
+    // Transactions section
+    doc.fontSize(10)
+       .fillColor('#333333')
+       .text('Transactions', 50, doc.y, { continued: false });
+    doc.y += 15;
+
+    // Transaction table header
+    const transTableTop = doc.y;
+    const transCol1Width = tableWidth * 0.25; // Date
+    const transCol2Width = tableWidth * 0.25; // Gateway
+    const transCol3Width = tableWidth * 0.3; // Transaction ID
+    const transCol4Width = tableWidth * 0.2; // Amount
+
+    doc.fontSize(9)
+       .fillColor('#333333')
+       .text('Transaction Date', tableLeft, transTableTop, { width: transCol1Width })
+       .text('Gateway', tableLeft + transCol1Width, transTableTop, { width: transCol2Width })
+       .text('Transaction ID', tableLeft + transCol1Width + transCol2Width, transTableTop, { width: transCol3Width })
+       .text('Amount', tableLeft + transCol1Width + transCol2Width + transCol3Width, transTableTop, { width: transCol4Width, align: 'right' });
+    
+    doc.y += 2;
+    doc.moveTo(tableLeft, doc.y).lineTo(tableLeft + tableWidth, doc.y).stroke();
+    doc.y += 10;
+
+    // Transaction rows
+    if (stripeTransactions.length > 0) {
+      stripeTransactions.forEach(trans => {
+        doc.fontSize(9)
+           .fillColor('#666666')
+           .text(trans.date.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }), tableLeft, doc.y, { width: transCol1Width })
+           .text(trans.gateway, tableLeft + transCol1Width, doc.y, { width: transCol2Width })
+           .text(trans.transactionId, tableLeft + transCol1Width + transCol2Width, doc.y, { width: transCol3Width })
+           .text(`$${trans.amount.toFixed(2)} USD`, tableLeft + transCol1Width + transCol2Width + transCol3Width, doc.y, { width: transCol4Width, align: 'right' });
+        doc.y += 12;
+      });
+    } else {
+      doc.fontSize(9)
+         .fillColor('#999999')
+         .text('No Related Transactions Found', tableLeft, doc.y, { width: tableWidth });
+      doc.y += 12;
+    }
+
+    doc.y += 10;
+    doc.moveTo(tableLeft, doc.y).lineTo(tableLeft + tableWidth, doc.y).stroke();
+    doc.y += 10;
+
+    // Balance
+    const balance = total - (stripeTransactions.reduce((sum, t) => sum + t.amount, 0));
+    doc.fontSize(9)
+       .fillColor('#333333')
+       .text('Balance:', tableLeft + col1Width, doc.y, { width: col2Width, align: 'right' });
+    doc.fontSize(10)
+       .text(`$${balance.toFixed(2)} USD`, tableLeft + col1Width, doc.y + 1, { width: col2Width, align: 'right' });
+    doc.y += 30;
+
+    // Footer
+    const footerY = doc.page.height - 50;
+    doc.fontSize(8)
+       .fillColor('#999999')
+       .text(`PDF Generated on ${new Date().toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })}`, 50, footerY, { align: 'center', width: doc.page.width - 100 });
+
+    // Finalize PDF
+    doc.end();
+  } catch (error) {
+    console.error('Invoice download error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error generating invoice',
       error: error.message
     });
   }

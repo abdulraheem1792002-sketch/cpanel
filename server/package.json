@@ -26,6 +26,7 @@
     "mongoose": "^8.0.3",
     "node-cron": "^3.0.3",
     "nodemailer": "^6.9.7",
+    "pdfkit": "^0.17.2",
     "stripe": "^14.7.0"
   },
   "devDependencies": {
