@@ -108,16 +108,18 @@ app.use(cors({
     if (isAllowed) {
       callback(null, true);
     } else {
-      // In production, allow Azure Static Web App domains
-      if (process.env.NODE_ENV === 'production' && normalizedOrigin.includes('.azurestaticapps.net')) {
+      // Allow Azure Static Web App domains (frontend)
+      if (normalizedOrigin.includes('.azurestaticapps.net')) {
         console.warn(`⚠️  CORS: Allowing Azure Static Web App origin: ${normalizedOrigin}`);
         console.warn(`💡 Consider adding this to FRONTEND_URL: ${normalizedOrigin}`);
         return callback(null, true);
       }
       
-      // Also allow Azure Static Web Apps in development for testing
-      if (normalizedOrigin.includes('.azurestaticapps.net')) {
-        console.warn(`⚠️  CORS: Allowing Azure Static Web App origin (dev mode): ${normalizedOrigin}`);
+      // Allow Azure App Service domains (backend - for internal requests or SCM)
+      // This handles cases where Azure routes requests internally
+      if (normalizedOrigin.includes('.azurewebsites.net')) {
+        console.warn(`⚠️  CORS: Allowing Azure App Service origin: ${normalizedOrigin}`);
+        console.warn(`💡 This is unusual - requests should come from the frontend, not the backend domain`);
         return callback(null, true);
       }
       
