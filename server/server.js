@@ -75,11 +75,21 @@ const getAllowedOrigins = () => {
     origins.push(...urls);
   }
   
+  // Add Azure Static Web Apps origin (default deployment URL)
+  // This ensures the frontend can make requests even if FRONTEND_URL is not set
+  const azureStaticWebAppUrl = 'https://zealous-rock-0501fcf0f.1.azurestaticapps.net';
+  if (!origins.includes(azureStaticWebAppUrl)) {
+    origins.push(azureStaticWebAppUrl);
+  }
+  
   // Remove duplicates and return
   return [...new Set(origins)];
 };
 
 const allowedOrigins = getAllowedOrigins();
+
+// Log allowed origins on startup for debugging
+console.log('🌐 CORS Allowed Origins:', allowedOrigins.join(', '));
 
 app.use(cors({
   origin: (origin, callback) => {
@@ -98,8 +108,22 @@ app.use(cors({
     if (isAllowed) {
       callback(null, true);
     } else {
+      // In production, allow Azure Static Web App domains
+      if (process.env.NODE_ENV === 'production' && normalizedOrigin.includes('.azurestaticapps.net')) {
+        console.warn(`⚠️  CORS: Allowing Azure Static Web App origin: ${normalizedOrigin}`);
+        console.warn(`💡 Consider adding this to FRONTEND_URL: ${normalizedOrigin}`);
+        return callback(null, true);
+      }
+      
+      // Also allow Azure Static Web Apps in development for testing
+      if (normalizedOrigin.includes('.azurestaticapps.net')) {
+        console.warn(`⚠️  CORS: Allowing Azure Static Web App origin (dev mode): ${normalizedOrigin}`);
+        return callback(null, true);
+      }
+      
       console.warn(`CORS blocked: ${origin} (normalized: ${normalizedOrigin})`);
       console.warn(`Allowed origins: ${allowedOrigins.join(', ')}`);
+      console.warn(`💡 Tip: Add ${normalizedOrigin} to FRONTEND_URL environment variable if this is a valid frontend URL`);
       callback(new Error('Not allowed by CORS'));
     }
   },
