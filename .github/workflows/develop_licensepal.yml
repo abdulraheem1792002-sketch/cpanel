@@ -53,15 +53,15 @@ jobs:
       - name: Login to Azure
         uses: azure/login@v2
         with:
-          client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_BFA3FAD82DEC4FEEBE89C59E9EC9ED6B }}
-          tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_9D30A18CC2D34ECE9EA2040FEB660FBF }}
-          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_179D93E09DCB45A78FA7F76363E91D89 }}
+          client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_4DAB5413BD764FCF87219D4F91F658A4 }}
+          tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_AD5F07AB998D4CE18BF1D5D519C1BE9F }}
+          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_17C80AE1353949A18F9811BFABDD8FDA }}
 
       - name: 'Deploy to Azure Web App'
         id: deploy-to-webapp
         uses: azure/webapps-deploy@v3
         with:
-          app-name: 'cpanel'
+          app-name: 'cpaneltest'
           slot-name: 'Production'
           package: .
           
