@@ -115,6 +115,13 @@ app.use(cors({
         return callback(null, true);
       }
       
+      // Allow cpanelforless.com domains (custom domain)
+      if (normalizedOrigin.includes('cpanelforless.com')) {
+        console.warn(`⚠️  CORS: Allowing cpanelforless.com domain: ${normalizedOrigin}`);
+        console.warn(`💡 Consider adding this to FRONTEND_URL: ${normalizedOrigin}`);
+        return callback(null, true);
+      }
+      
       // Allow Azure App Service domains (backend - for internal requests or SCM)
       // This handles cases where Azure routes requests internally
       if (normalizedOrigin.includes('.azurewebsites.net')) {
