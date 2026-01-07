@@ -67,8 +67,11 @@ License ${index + 1}: ${license.productName}
   Price: $${(license.price || 0).toFixed(2)}/mo
 `).join('\n');
 
+  // Use EMAIL_FROM if set, otherwise use EMAIL_USER, otherwise default
+  const fromEmail = process.env.EMAIL_FROM || process.env.EMAIL_USER || 'info@cpanelforless.com';
+  
   const emailContent = {
-    from: `"Cpanelforless" <${process.env.EMAIL_USER || 'info@cpanelforless.com'}>`,
+    from: `"Cpanelforless" <${fromEmail}>`,
     to: userEmail,
     subject: subject,
     html: `
@@ -198,9 +201,10 @@ export const sendRenewalReminderEmail = async (userEmail, product, nextBillingDa
   const transporter = createTransporter();
   const productName = product === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud';
   const daysUntilRenewal = Math.ceil((nextBillingDate - new Date()) / (1000 * 60 * 60 * 24));
+  const fromEmail = process.env.EMAIL_FROM || process.env.EMAIL_USER || 'info@cpanelforless.com';
 
   const emailContent = {
-    from: `"Cpanelforless" <${process.env.EMAIL_USER || 'info@cpanelforless.com'}>`,
+    from: `"Cpanelforless" <${fromEmail}>`,
     to: userEmail,
     subject: `Your cPanel License Renewal - ${daysUntilRenewal} Days Remaining`,
     html: `
@@ -311,9 +315,10 @@ export const sendRenewalReminderEmail = async (userEmail, product, nextBillingDa
 export const sendRenewalWarningEmail = async (userEmail, product, nextBillingDate, amount, paymentMethod) => {
   const transporter = createTransporter();
   const productName = product === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud';
+  const fromEmail = process.env.EMAIL_FROM || process.env.EMAIL_USER || 'info@cpanelforless.com';
 
   const emailContent = {
-    from: `"Cpanelforless" <${process.env.EMAIL_USER || 'info@cpanelforless.com'}>`,
+    from: `"Cpanelforless" <${fromEmail}>`,
     to: userEmail,
     subject: `⚠️ Important: Your License Renews in 3 Days`,
     html: `
@@ -422,9 +427,10 @@ export const sendRenewalWarningEmail = async (userEmail, product, nextBillingDat
 export const sendCancellationWarningEmail = async (userEmail, product, nextBillingDate, amount, paymentMethod) => {
   const transporter = createTransporter();
   const productName = product === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud';
+  const fromEmail = process.env.EMAIL_FROM || process.env.EMAIL_USER || 'info@cpanelforless.com';
 
   const emailContent = {
-    from: `"Cpanelforless" <${process.env.EMAIL_USER || 'info@cpanelforless.com'}>`,
+    from: `"Cpanelforless" <${fromEmail}>`,
     to: userEmail,
     subject: `🚨 URGENT: Your License Will Be Cancelled Tomorrow`,
     html: `
@@ -546,9 +552,10 @@ export const sendVerificationEmail = async (userEmail, verificationToken, userNa
   const transporter = createTransporter();
   const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
   const verificationLink = `${frontendUrl}/verify-email?token=${verificationToken}&email=${encodeURIComponent(userEmail)}`;
+  const fromEmail = process.env.EMAIL_FROM || process.env.EMAIL_USER || 'info@cpanelforless.com';
 
   const emailContent = {
-    from: `"Cpanelforless" <${process.env.EMAIL_USER || 'info@cpanelforless.com'}>`,
+    from: `"Cpanelforless" <${fromEmail}>`,
     to: userEmail,
     subject: 'Verify Your Email - Cpanelforless',
     html: `
