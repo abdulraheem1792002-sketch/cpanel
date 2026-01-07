@@ -26,6 +26,12 @@ if (result.error) {
   console.log('✅ .env file loaded successfully');
 }
 
+// Debug: Log important environment variables on startup
+console.log('🔧 Environment Configuration:');
+console.log('  FRONTEND_URL:', process.env.FRONTEND_URL || 'NOT SET (will use localhost:5173)');
+console.log('  NODE_ENV:', process.env.NODE_ENV || 'development');
+console.log('  PORT:', process.env.PORT || '5000');
+
 // Debug: Check if Stripe key is loaded (only in development)
 // Note: Routes use lazy initialization, so they'll check the key when first used
 if (process.env.NODE_ENV !== 'production') {

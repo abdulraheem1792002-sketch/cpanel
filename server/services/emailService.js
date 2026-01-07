@@ -2,6 +2,20 @@ import nodemailer from 'nodemailer';
 import crypto from 'crypto';
 
 /**
+ * Get frontend URL for email links
+ * Handles comma-separated URLs (uses first one for email links)
+ */
+const getFrontendUrl = () => {
+  let frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+  if (frontendUrl.includes(',')) {
+    // If multiple URLs, use the first one for email links
+    frontendUrl = frontendUrl.split(',')[0].trim();
+  }
+  // Remove trailing slash
+  return frontendUrl.replace(/\/$/, '');
+};
+
+/**
  * Create email transporter
  */
 const createTransporter = () => {
@@ -250,7 +264,7 @@ export const sendRenewalReminderEmail = async (userEmail, product, nextBillingDa
             
             ${paymentMethod === 'manual' ? `
             <p style="text-align: center;">
-              <a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}/subscriptions" class="button">Pay Now</a>
+              <a href="${getFrontendUrl()}/subscriptions" class="button">Pay Now</a>
             </p>
             ` : ''}
             
@@ -363,7 +377,7 @@ export const sendRenewalWarningEmail = async (userEmail, product, nextBillingDat
             
             ${paymentMethod === 'manual' ? `
             <p style="text-align: center;">
-              <a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}/subscriptions" class="button">Pay Now</a>
+              <a href="${getFrontendUrl()}/subscriptions" class="button">Pay Now</a>
             </p>
             ` : ''}
             
@@ -476,7 +490,7 @@ export const sendCancellationWarningEmail = async (userEmail, product, nextBilli
             <p><strong>Cancellation Date:</strong> ${new Date(nextBillingDate).toLocaleDateString()}</p>
             
             <p style="text-align: center;">
-              <a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}/subscriptions" class="button">Update Payment Now</a>
+              <a href="${getFrontendUrl()}/subscriptions" class="button">Update Payment Now</a>
             </p>
             
             <p><strong>If you do not take action, your license will be cancelled and your service will be interrupted.</strong></p>
@@ -550,7 +564,9 @@ export const generateVerificationToken = () => {
  */
 export const sendVerificationEmail = async (userEmail, verificationToken, userName = '') => {
   const transporter = createTransporter();
-  const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+  const frontendUrl = getFrontendUrl();
+  console.log(`📧 Verification email - Using FRONTEND_URL: ${frontendUrl}`);
+  
   const verificationLink = `${frontendUrl}/verify-email?token=${verificationToken}&email=${encodeURIComponent(userEmail)}`;
   const fromEmail = process.env.EMAIL_FROM || process.env.EMAIL_USER || 'info@cpanelforless.com';
 
