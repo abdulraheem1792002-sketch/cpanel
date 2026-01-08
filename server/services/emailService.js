@@ -647,3 +647,97 @@ This verification link will expire in 24 hours. If you didn't create an account 
     return { success: true, messageId: 'console-log' };
   }
 };
+
+/**
+ * Send password reset email
+ * @param {string} userEmail - User's email address
+ * @param {string} resetToken - The password reset token
+ * @param {string} userName - User's name (optional)
+ */
+export const sendPasswordResetEmail = async (userEmail, resetToken, userName = '') => {
+  const transporter = createTransporter();
+  const frontendUrl = getFrontendUrl();
+  console.log(`📧 Password reset email - Using FRONTEND_URL: ${frontendUrl}`);
+  
+  const resetLink = `${frontendUrl}/reset-password?token=${resetToken}&email=${encodeURIComponent(userEmail)}`;
+  const fromEmail = process.env.EMAIL_FROM || process.env.EMAIL_USER || 'info@cpanelforless.com';
+
+  const emailContent = {
+    from: `"Cpanelforless" <${fromEmail}>`,
+    to: userEmail,
+    subject: 'Reset Your Password - Cpanelforless',
+    html: `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <style>
+          body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+          .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+          .header { background: #ff6b35; color: white; padding: 20px; text-align: center; border-radius: 5px 5px 0 0; }
+          .content { background: #f9f9f9; padding: 30px; border-radius: 0 0 5px 5px; }
+          .button { display: inline-block; padding: 14px 28px; background: #ff6b35; color: white; text-decoration: none; border-radius: 5px; margin: 20px 0; font-weight: bold; }
+          .footer { text-align: center; margin-top: 20px; color: #666; font-size: 12px; }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <div class="header">
+            <h1>Cpanelforless</h1>
+          </div>
+          <div class="content">
+            <h2>Password Reset Request</h2>
+            <p>Hello${userName ? ', ' + userName : ''},</p>
+            <p>We received a request to reset your password for your Cpanelforless account. Click the button below to create a new password.</p>
+            
+            <p style="text-align: center;">
+              <a href="${resetLink}" class="button">Reset Password</a>
+            </p>
+            
+            <p style="color: #666; font-size: 14px;">Or copy and paste this link into your browser:</p>
+            <p style="word-break: break-all; background: #eee; padding: 10px; border-radius: 4px; font-size: 12px;">
+              ${resetLink}
+            </p>
+            
+            <div style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 12px; margin: 20px 0; border-radius: 4px;">
+              <p style="margin: 0;"><strong>⚠️ Important:</strong></p>
+              <p style="margin: 5px 0 0 0;">This password reset link will expire in 1 hour. If you didn't request a password reset, please ignore this email and your password will remain unchanged.</p>
+            </div>
+            
+            <div class="footer">
+              <p>© ${new Date().getFullYear()} Cpanelforless. All rights reserved.</p>
+            </div>
+          </div>
+        </div>
+      </body>
+      </html>
+    `,
+    text: `
+Password Reset Request
+
+Hello${userName ? ', ' + userName : ''},
+
+We received a request to reset your password for your Cpanelforless account. Click the link below to create a new password:
+
+${resetLink}
+
+This password reset link will expire in 1 hour. If you didn't request a password reset, please ignore this email and your password will remain unchanged.
+
+© ${new Date().getFullYear()} Cpanelforless. All rights reserved.
+    `
+  };
+
+  if (transporter) {
+    try {
+      const info = await transporter.sendMail(emailContent);
+      console.log('✅ Password reset email sent:', info.messageId);
+      return { success: true, messageId: info.messageId };
+    } catch (error) {
+      console.error('❌ Password reset email failed:', error);
+      return { success: false, error: error.message };
+    }
+  } else {
+    console.log('📧 Password reset email would be sent to:', userEmail);
+    console.log('📧 Reset link:', resetLink);
+    return { success: true, messageId: 'console-log' };
+  }
+};

@@ -165,6 +165,33 @@ export const AuthProvider = ({ children }) => {
     }
   }
 
+  const loginWithGoogle = async (credential) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/auth/google`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ credential })
+      })
+
+      const data = await response.json()
+
+      if (data.success) {
+        setUser(data.user)
+        setToken(data.token)
+        localStorage.setItem('token', data.token)
+        localStorage.setItem('user', JSON.stringify(data.user))
+        return { success: true }
+      } else {
+        return { success: false, message: data.message || 'Google login failed' }
+      }
+    } catch (error) {
+      console.error('Google login error:', error)
+      return { success: false, message: 'Network error. Please try again.' }
+    }
+  }
+
   const logout = () => {
     setUser(null)
     setToken(null)
@@ -181,6 +208,7 @@ export const AuthProvider = ({ children }) => {
     logout,
     verifyEmail,
     resendVerification,
+    loginWithGoogle,
     isAuthenticated: !!user
   }
 

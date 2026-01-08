@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
@@ -11,9 +11,10 @@ const Login = () => {
   const [verificationEmail, setVerificationEmail] = useState('')
   const [resendLoading, setResendLoading] = useState(false)
   const [resendMessage, setResendMessage] = useState('')
-  const { login, resendVerification } = useAuth()
+  const { login, resendVerification, loginWithGoogle } = useAuth()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const googleButtonRef = useRef(null)
   
   // Get redirect URL from query params
   const redirectUrl = searchParams.get('redirect')
@@ -62,6 +63,82 @@ const Login = () => {
     }
     setResendLoading(false)
   }
+
+  const handleGoogleLogin = useCallback(async (credential) => {
+    setError('')
+    setLoading(true)
+
+    const result = await loginWithGoogle(credential)
+
+    if (result.success) {
+      // If there's a redirect URL, use it
+      if (redirectUrl) {
+        navigate(redirectUrl)
+      } else {
+        // Check user role and redirect accordingly
+        const user = JSON.parse(localStorage.getItem('user'))
+        if (user && user.role === 'admin') {
+          navigate('/admin/dashboard')
+        } else {
+          navigate('/dashboard')
+        }
+      }
+    } else {
+      setError(result.message || 'Google login failed. Please try again.')
+    }
+
+    setLoading(false)
+  }, [loginWithGoogle, navigate, redirectUrl])
+
+  // Initialize Google Sign-In button
+  useEffect(() => {
+    const initializeGoogleSignIn = () => {
+      if (window.google && googleButtonRef.current && import.meta.env.VITE_GOOGLE_CLIENT_ID) {
+        window.google.accounts.id.initialize({
+          client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
+          callback: (response) => {
+            if (response.credential) {
+              handleGoogleLogin(response.credential)
+            }
+          }
+        })
+
+        window.google.accounts.id.renderButton(googleButtonRef.current, {
+          theme: 'outline',
+          size: 'large',
+          width: '100%',
+          text: 'signin_with',
+          locale: 'en'
+        })
+      }
+    }
+
+    // Check if Google script is already loaded
+    if (window.google) {
+      initializeGoogleSignIn()
+    } else {
+      // Wait for Google script to load
+      const checkGoogle = setInterval(() => {
+        if (window.google) {
+          clearInterval(checkGoogle)
+          initializeGoogleSignIn()
+        }
+      }, 100)
+
+      // Cleanup interval after 10 seconds
+      setTimeout(() => clearInterval(checkGoogle), 10000)
+    }
+
+    // Cleanup function
+    return () => {
+      if (window.google && googleButtonRef.current) {
+        // Google doesn't provide a cleanup method, but we can clear the element
+        if (googleButtonRef.current) {
+          googleButtonRef.current.innerHTML = ''
+        }
+      }
+    }
+  }, [handleGoogleLogin])
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
@@ -157,7 +234,36 @@ const Login = () => {
               {loading ? 'Signing in...' : 'Sign in'}
             </button>
           </div>
+
+          <div className="text-center">
+            <Link
+              to="/forgot-password"
+              className="text-sm text-primary hover:text-primary/80 font-medium"
+            >
+              Forgot your password?
+            </Link>
+          </div>
         </form>
+
+        <div className="mt-6">
+          <div className="relative">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-gray-300" />
+            </div>
+            <div className="relative flex justify-center text-sm">
+              <span className="px-2 bg-gray-50 text-gray-500">Or continue with</span>
+            </div>
+          </div>
+
+          <div className="mt-6">
+            <div ref={googleButtonRef} className="flex justify-center"></div>
+            {!import.meta.env.VITE_GOOGLE_CLIENT_ID && (
+              <p className="mt-2 text-xs text-center text-gray-500">
+                Google login is not configured. Please set VITE_GOOGLE_CLIENT_ID environment variable.
+              </p>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   )
