@@ -1,4 +1,4 @@
-import nodemailer from 'nodemailer';
+import { TransactionalEmailsApi, SendSmtpEmail } from '@getbrevo/brevo';
 import crypto from 'crypto';
 
 /**
@@ -16,24 +16,88 @@ const getFrontendUrl = () => {
 };
 
 /**
- * Create email transporter
+ * Initialize Brevo API client
  */
-const createTransporter = () => {
-  // If email credentials are not configured, return null (emails will be logged only)
-  if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
-    console.log('⚠️  Email service not configured. Emails will be logged to console only.');
+const getBrevoClient = () => {
+  // If API key is not configured, return null (emails will be logged only)
+  if (!process.env.BREVO_API_KEY) {
+    console.log('⚠️  Brevo API key not configured. Emails will be logged to console only.');
     return null;
   }
 
-  return nodemailer.createTransport({
-    host: process.env.EMAIL_HOST || 'smtp.office365.com',
-    port: parseInt(process.env.EMAIL_PORT || '587'),
-    secure: false, // true for 465, false for other ports
-    auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_PASS
+  // Create API instance and set API key
+  const apiInstance = new TransactionalEmailsApi();
+  apiInstance.authentications.apiKey.apiKey = process.env.BREVO_API_KEY;
+  return apiInstance;
+};
+
+/**
+ * Send email using Brevo API
+ * @param {Object} emailData - Email data { to, subject, html, text, from }
+ * @returns {Promise<Object>} Result object with success status
+ */
+const sendEmailViaBrevo = async (emailData) => {
+  const apiInstance = getBrevoClient();
+  
+  if (!apiInstance) {
+    // Log email content to console if email service is not configured
+    console.log('📧 Email would be sent to:', emailData.to);
+    console.log('📧 Subject:', emailData.subject);
+    return { success: true, messageId: 'console-log' };
+  }
+
+  try {
+    // Validate required fields
+    if (!emailData.to || !emailData.to.trim()) {
+      console.error('❌ Email sending failed: recipient email is required');
+      return { success: false, error: 'Recipient email is required' };
     }
-  });
+
+    if (!emailData.subject || !emailData.subject.trim()) {
+      console.error('❌ Email sending failed: subject is required');
+      return { success: false, error: 'Email subject is required' };
+    }
+
+    if (!emailData.html || !emailData.html.trim()) {
+      console.error('❌ Email sending failed: HTML content is required');
+      return { success: false, error: 'HTML content is required' };
+    }
+
+    const sendSmtpEmail = new SendSmtpEmail();
+    sendSmtpEmail.to = [{ email: emailData.to.trim() }];
+    sendSmtpEmail.subject = emailData.subject.trim();
+    sendSmtpEmail.htmlContent = emailData.html;
+    sendSmtpEmail.textContent = emailData.text || emailData.html.replace(/<[^>]*>/g, ''); // Fallback to stripped HTML if no text
+    sendSmtpEmail.sender = {
+      name: (emailData.fromName || 'Cpanelforless').trim(),
+      email: (emailData.from || process.env.EMAIL_FROM || 'info@cpanelforless.com').trim()
+    };
+
+    console.log(`📤 Sending email via Brevo API to: ${sendSmtpEmail.to[0].email}`);
+    console.log(`📤 Subject: ${sendSmtpEmail.subject}`);
+    console.log(`📤 From: ${sendSmtpEmail.sender.name} <${sendSmtpEmail.sender.email}>`);
+    console.log(`📤 HTML content length: ${sendSmtpEmail.htmlContent.length} characters`);
+    console.log(`📤 Text content length: ${sendSmtpEmail.textContent.length} characters`);
+
+    const data = await apiInstance.sendTransacEmail(sendSmtpEmail);
+    console.log('✅ Email sent via Brevo API:', data.messageId);
+    return { success: true, messageId: data.messageId };
+  } catch (error) {
+    console.error('❌ Email sending failed:', error);
+    console.error('❌ Error type:', error.constructor?.name);
+    console.error('❌ Error message:', error.message);
+    if (error.response) {
+      console.error('❌ Error response status:', error.response.status);
+      console.error('❌ Error response body:', JSON.stringify(error.response.body, null, 2));
+    }
+    if (error.body) {
+      console.error('❌ Error body:', JSON.stringify(error.body, null, 2));
+    }
+    if (error.response?.body) {
+      console.error('❌ Error response body (detailed):', JSON.stringify(error.response.body, null, 2));
+    }
+    return { success: false, error: error.message || 'Unknown error' };
+  }
 };
 
 /**
@@ -44,7 +108,29 @@ const createTransporter = () => {
  * @param {boolean} isRenewal - Whether this is a renewal email
  */
 export const sendMultipleLicensesEmail = async (userEmail, licenses, totalAmount, isRenewal = false) => {
-  const transporter = createTransporter();
+  // Validate inputs
+  if (!userEmail || !userEmail.trim()) {
+    console.error('❌ Cannot send license email: userEmail is required');
+    return { success: false, error: 'User email is required' };
+  }
+
+  if (!licenses || licenses.length === 0) {
+    console.error('❌ Cannot send license email: no licenses provided');
+    return { success: false, error: 'No licenses provided' };
+  }
+
+  // Validate each license has required fields
+  for (let i = 0; i < licenses.length; i++) {
+    const license = licenses[i];
+    if (!license.licenseKey || !license.licenseKey.trim()) {
+      console.error(`❌ Cannot send license email: license ${i + 1} is missing licenseKey`);
+      return { success: false, error: `License ${i + 1} is missing licenseKey` };
+    }
+    if (!license.productName || !license.productName.trim()) {
+      console.error(`❌ Cannot send license email: license ${i + 1} is missing productName`);
+      return { success: false, error: `License ${i + 1} is missing productName` };
+    }
+  }
 
   const licenseCount = licenses.length;
   const subject = isRenewal 
@@ -81,14 +167,10 @@ License ${index + 1}: ${license.productName}
   Price: $${(license.price || 0).toFixed(2)}/mo
 `).join('\n');
 
-  // Use EMAIL_FROM if set, otherwise use EMAIL_USER, otherwise default
-  const fromEmail = process.env.EMAIL_FROM || process.env.EMAIL_USER || 'info@cpanelforless.com';
+  // Use EMAIL_FROM if set, otherwise default
+  const fromEmail = process.env.EMAIL_FROM || 'info@cpanelforless.com';
   
-  const emailContent = {
-    from: `"Cpanelforless" <${fromEmail}>`,
-    to: userEmail,
-    subject: subject,
-    html: `
+  const htmlContent = `
       <!DOCTYPE html>
       <html>
       <head>
@@ -134,8 +216,9 @@ License ${index + 1}: ${license.productName}
         </div>
       </body>
       </html>
-    `,
-    text: `
+    `;
+
+  const textContent = `
 ${isRenewal ? 'License Renewal Confirmation' : 'Thank you for your purchase!'}
 
 ${headerText}
@@ -154,29 +237,51 @@ IMPORTANT:
 If you have any questions, please contact our support team.
 
 © ${new Date().getFullYear()} Cpanelforless. All rights reserved.
-    `
-  };
+    `;
 
-  if (transporter) {
-    try {
-      const info = await transporter.sendMail(emailContent);
-      console.log('✅ License email sent:', info.messageId);
-      return { success: true, messageId: info.messageId };
-    } catch (error) {
-      console.error('❌ Email sending failed:', error);
-      // Log email content to console as fallback
-      console.log('📧 Email content (not sent):', emailContent);
-      return { success: false, error: error.message };
+  try {
+    console.log(`📧 Preparing to send license email to: ${userEmail}`);
+    console.log(`📧 License count: ${licenses.length}`);
+    console.log(`📧 Total amount: $${totalAmount.toFixed(2)}`);
+
+    // Ensure email is trimmed and lowercase
+    const normalizedEmail = userEmail.toLowerCase().trim();
+    
+    // Validate email format
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(normalizedEmail)) {
+      console.error(`❌ Invalid email format: ${normalizedEmail}`);
+      return { success: false, error: 'Invalid email format' };
     }
-  } else {
-    // Log email content to console if email service is not configured
-    console.log('📧 Email would be sent to:', userEmail);
-    console.log('📧 Licenses:');
-    licenses.forEach((lic, idx) => {
-      console.log(`   ${idx + 1}. ${lic.productName}: ${lic.licenseKey} (IP: ${lic.ipAddress})`);
+
+    const result = await sendEmailViaBrevo({
+      to: normalizedEmail,
+      subject: subject,
+      html: htmlContent,
+      text: textContent,
+      from: fromEmail,
+      fromName: 'Cpanelforless'
     });
-    console.log('📧 Total:', `$${totalAmount.toFixed(2)}/mo`);
-    return { success: true, messageId: 'console-log' };
+
+    if (!result.success) {
+      console.error(`❌ Failed to send license email to ${normalizedEmail}:`, result.error);
+      if (!process.env.BREVO_API_KEY) {
+        // Log email content to console if email service is not configured
+        console.log('📧 Licenses:');
+        licenses.forEach((lic, idx) => {
+          console.log(`   ${idx + 1}. ${lic.productName}: ${lic.licenseKey} (IP: ${lic.ipAddress})`);
+        });
+        console.log('📧 Total:', `$${totalAmount.toFixed(2)}/mo`);
+      }
+    } else {
+      console.log(`✅ License email sent successfully to ${normalizedEmail}`);
+    }
+
+    return result;
+  } catch (error) {
+    console.error('❌ Error in sendMultipleLicensesEmail:', error);
+    console.error('❌ Error stack:', error.stack);
+    return { success: false, error: error.message || 'Unknown error occurred' };
   }
 };
 
@@ -212,16 +317,11 @@ export const sendLicenseEmail = async (userEmail, licenseKey, product, amount, i
  * @param {string} paymentMethod - 'automatic' or 'manual'
  */
 export const sendRenewalReminderEmail = async (userEmail, product, nextBillingDate, amount, paymentMethod) => {
-  const transporter = createTransporter();
   const productName = product === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud';
   const daysUntilRenewal = Math.ceil((nextBillingDate - new Date()) / (1000 * 60 * 60 * 24));
-  const fromEmail = process.env.EMAIL_FROM || process.env.EMAIL_USER || 'info@cpanelforless.com';
+  const fromEmail = process.env.EMAIL_FROM || 'info@cpanelforless.com';
 
-  const emailContent = {
-    from: `"Cpanelforless" <${fromEmail}>`,
-    to: userEmail,
-    subject: `Your cPanel License Renewal - ${daysUntilRenewal} Days Remaining`,
-    html: `
+  const htmlContent = `
       <!DOCTYPE html>
       <html>
       <head>
@@ -277,8 +377,9 @@ export const sendRenewalReminderEmail = async (userEmail, product, nextBillingDa
         </div>
       </body>
       </html>
-    `,
-    text: `
+    `;
+
+  const textContent = `
       License Renewal Reminder
       
       Your cPanel ${productName} license subscription will renew in ${daysUntilRenewal} days.
@@ -299,23 +400,16 @@ export const sendRenewalReminderEmail = async (userEmail, product, nextBillingDa
       If you have any questions, please contact our support team.
       
       © ${new Date().getFullYear()} Cpanelforless. All rights reserved.
-    `
-  };
+    `;
 
-  if (transporter) {
-    try {
-      const info = await transporter.sendMail(emailContent);
-      console.log('✅ Renewal reminder email sent:', info.messageId);
-      return { success: true, messageId: info.messageId };
-    } catch (error) {
-      console.error('❌ Renewal reminder email failed:', error);
-      return { success: false, error: error.message };
-    }
-  } else {
-    console.log('📧 Renewal reminder would be sent to:', userEmail);
-    console.log('📧 Days until renewal:', daysUntilRenewal);
-    return { success: true, messageId: 'console-log' };
-  }
+  return await sendEmailViaBrevo({
+    to: userEmail,
+    subject: `Your cPanel License Renewal - ${daysUntilRenewal} Days Remaining`,
+    html: htmlContent,
+    text: textContent,
+    from: fromEmail,
+    fromName: 'Cpanelforless'
+  });
 };
 
 /**
@@ -327,15 +421,10 @@ export const sendRenewalReminderEmail = async (userEmail, product, nextBillingDa
  * @param {string} paymentMethod - 'automatic' or 'manual'
  */
 export const sendRenewalWarningEmail = async (userEmail, product, nextBillingDate, amount, paymentMethod) => {
-  const transporter = createTransporter();
   const productName = product === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud';
-  const fromEmail = process.env.EMAIL_FROM || process.env.EMAIL_USER || 'info@cpanelforless.com';
+  const fromEmail = process.env.EMAIL_FROM || 'info@cpanelforless.com';
 
-  const emailContent = {
-    from: `"Cpanelforless" <${fromEmail}>`,
-    to: userEmail,
-    subject: `⚠️ Important: Your License Renews in 3 Days`,
-    html: `
+  const htmlContent = `
       <!DOCTYPE html>
       <html>
       <head>
@@ -390,8 +479,9 @@ export const sendRenewalWarningEmail = async (userEmail, product, nextBillingDat
         </div>
       </body>
       </html>
-    `,
-    text: `
+    `;
+
+  const textContent = `
       ⚠️ Renewal Reminder - 3 Days Left
       
       Your cPanel ${productName} license subscription will renew in 3 days.
@@ -412,22 +502,16 @@ export const sendRenewalWarningEmail = async (userEmail, product, nextBillingDat
       If you have any questions, please contact our support team immediately.
       
       © ${new Date().getFullYear()} Cpanelforless. All rights reserved.
-    `
-  };
+    `;
 
-  if (transporter) {
-    try {
-      const info = await transporter.sendMail(emailContent);
-      console.log('✅ Renewal warning email sent:', info.messageId);
-      return { success: true, messageId: info.messageId };
-    } catch (error) {
-      console.error('❌ Renewal warning email failed:', error);
-      return { success: false, error: error.message };
-    }
-  } else {
-    console.log('📧 Renewal warning would be sent to:', userEmail);
-    return { success: true, messageId: 'console-log' };
-  }
+  return await sendEmailViaBrevo({
+    to: userEmail,
+    subject: `⚠️ Important: Your License Renews in 3 Days`,
+    html: htmlContent,
+    text: textContent,
+    from: fromEmail,
+    fromName: 'Cpanelforless'
+  });
 };
 
 /**
@@ -439,15 +523,10 @@ export const sendRenewalWarningEmail = async (userEmail, product, nextBillingDat
  * @param {string} paymentMethod - 'automatic' or 'manual'
  */
 export const sendCancellationWarningEmail = async (userEmail, product, nextBillingDate, amount, paymentMethod) => {
-  const transporter = createTransporter();
   const productName = product === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud';
-  const fromEmail = process.env.EMAIL_FROM || process.env.EMAIL_USER || 'info@cpanelforless.com';
+  const fromEmail = process.env.EMAIL_FROM || 'info@cpanelforless.com';
 
-  const emailContent = {
-    from: `"Cpanelforless" <${fromEmail}>`,
-    to: userEmail,
-    subject: `🚨 URGENT: Your License Will Be Cancelled Tomorrow`,
-    html: `
+  const htmlContent = `
       <!DOCTYPE html>
       <html>
       <head>
@@ -504,8 +583,9 @@ export const sendCancellationWarningEmail = async (userEmail, product, nextBilli
         </div>
       </body>
       </html>
-    `,
-    text: `
+    `;
+
+  const textContent = `
       🚨 URGENT: Your License Will Be Cancelled Tomorrow
       
       This is a final reminder that your cPanel ${productName} license subscription will be cancelled tomorrow if payment is not received.
@@ -530,22 +610,16 @@ export const sendCancellationWarningEmail = async (userEmail, product, nextBilli
       If you have any questions, please contact our support team immediately.
       
       © ${new Date().getFullYear()} Cpanelforless. All rights reserved.
-    `
-  };
+    `;
 
-  if (transporter) {
-    try {
-      const info = await transporter.sendMail(emailContent);
-      console.log('✅ Cancellation warning email sent:', info.messageId);
-      return { success: true, messageId: info.messageId };
-    } catch (error) {
-      console.error('❌ Cancellation warning email failed:', error);
-      return { success: false, error: error.message };
-    }
-  } else {
-    console.log('📧 Cancellation warning would be sent to:', userEmail);
-    return { success: true, messageId: 'console-log' };
-  }
+  return await sendEmailViaBrevo({
+    to: userEmail,
+    subject: `🚨 URGENT: Your License Will Be Cancelled Tomorrow`,
+    html: htmlContent,
+    text: textContent,
+    from: fromEmail,
+    fromName: 'Cpanelforless'
+  });
 };
 
 /**
@@ -563,18 +637,13 @@ export const generateVerificationToken = () => {
  * @param {string} userName - User's name (optional)
  */
 export const sendVerificationEmail = async (userEmail, verificationToken, userName = '') => {
-  const transporter = createTransporter();
   const frontendUrl = getFrontendUrl();
   console.log(`📧 Verification email - Using FRONTEND_URL: ${frontendUrl}`);
   
   const verificationLink = `${frontendUrl}/verify-email?token=${verificationToken}&email=${encodeURIComponent(userEmail)}`;
-  const fromEmail = process.env.EMAIL_FROM || process.env.EMAIL_USER || 'info@cpanelforless.com';
+  const fromEmail = process.env.EMAIL_FROM || 'info@cpanelforless.com';
 
-  const emailContent = {
-    from: `"Cpanelforless" <${fromEmail}>`,
-    to: userEmail,
-    subject: 'Verify Your Email - Cpanelforless',
-    html: `
+  const htmlContent = `
       <!DOCTYPE html>
       <html>
       <head>
@@ -617,8 +686,9 @@ export const sendVerificationEmail = async (userEmail, verificationToken, userNa
         </div>
       </body>
       </html>
-    `,
-    text: `
+    `;
+
+  const textContent = `
 Welcome${userName ? ', ' + userName : ''}!
 
 Thank you for signing up with Cpanelforless. Please verify your email address to complete your registration.
@@ -629,23 +699,22 @@ ${verificationLink}
 This verification link will expire in 24 hours. If you didn't create an account with us, please ignore this email.
 
 © ${new Date().getFullYear()} Cpanelforless. All rights reserved.
-    `
-  };
+    `;
 
-  if (transporter) {
-    try {
-      const info = await transporter.sendMail(emailContent);
-      console.log('✅ Verification email sent:', info.messageId);
-      return { success: true, messageId: info.messageId };
-    } catch (error) {
-      console.error('❌ Verification email failed:', error);
-      return { success: false, error: error.message };
-    }
-  } else {
-    console.log('📧 Verification email would be sent to:', userEmail);
+  const result = await sendEmailViaBrevo({
+    to: userEmail,
+    subject: 'Verify Your Email - Cpanelforless',
+    html: htmlContent,
+    text: textContent,
+    from: fromEmail,
+    fromName: 'Cpanelforless'
+  });
+
+  if (!result.success && !process.env.BREVO_API_KEY) {
     console.log('📧 Verification link:', verificationLink);
-    return { success: true, messageId: 'console-log' };
   }
+
+  return result;
 };
 
 /**
@@ -655,18 +724,13 @@ This verification link will expire in 24 hours. If you didn't create an account 
  * @param {string} userName - User's name (optional)
  */
 export const sendPasswordResetEmail = async (userEmail, resetToken, userName = '') => {
-  const transporter = createTransporter();
   const frontendUrl = getFrontendUrl();
   console.log(`📧 Password reset email - Using FRONTEND_URL: ${frontendUrl}`);
   
   const resetLink = `${frontendUrl}/reset-password?token=${resetToken}&email=${encodeURIComponent(userEmail)}`;
-  const fromEmail = process.env.EMAIL_FROM || process.env.EMAIL_USER || 'info@cpanelforless.com';
+  const fromEmail = process.env.EMAIL_FROM || 'info@cpanelforless.com';
 
-  const emailContent = {
-    from: `"Cpanelforless" <${fromEmail}>`,
-    to: userEmail,
-    subject: 'Reset Your Password - Cpanelforless',
-    html: `
+  const htmlContent = `
       <!DOCTYPE html>
       <html>
       <head>
@@ -710,8 +774,9 @@ export const sendPasswordResetEmail = async (userEmail, resetToken, userName = '
         </div>
       </body>
       </html>
-    `,
-    text: `
+    `;
+
+  const textContent = `
 Password Reset Request
 
 Hello${userName ? ', ' + userName : ''},
@@ -723,21 +788,20 @@ ${resetLink}
 This password reset link will expire in 1 hour. If you didn't request a password reset, please ignore this email and your password will remain unchanged.
 
 © ${new Date().getFullYear()} Cpanelforless. All rights reserved.
-    `
-  };
+    `;
 
-  if (transporter) {
-    try {
-      const info = await transporter.sendMail(emailContent);
-      console.log('✅ Password reset email sent:', info.messageId);
-      return { success: true, messageId: info.messageId };
-    } catch (error) {
-      console.error('❌ Password reset email failed:', error);
-      return { success: false, error: error.message };
-    }
-  } else {
-    console.log('📧 Password reset email would be sent to:', userEmail);
+  const result = await sendEmailViaBrevo({
+    to: userEmail,
+    subject: 'Reset Your Password - Cpanelforless',
+    html: htmlContent,
+    text: textContent,
+    from: fromEmail,
+    fromName: 'Cpanelforless'
+  });
+
+  if (!result.success && !process.env.BREVO_API_KEY) {
     console.log('📧 Reset link:', resetLink);
-    return { success: true, messageId: 'console-log' };
   }
+
+  return result;
 };

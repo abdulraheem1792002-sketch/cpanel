@@ -187,20 +187,91 @@ const handleSubscriptionCheckout = async (session) => {
       userEmail: userEmail
     });
 
-    if (existingSubscription) {
-      console.log(`⚠️  Checkout session ${session.id} already processed. Skipping duplicate webhook.`);
-      return;
-    }
-
     // Also check by session ID in orders to prevent duplicate processing
     const completedOrders = await Order.find({
       stripeSessionId: session.id,
       paymentStatus: 'completed'
     });
 
-    if (completedOrders.length > 0) {
-      console.log(`⚠️  Orders for session ${session.id} already completed. Skipping duplicate webhook.`);
-      return;
+    // If already processed, check if email was sent
+    if (existingSubscription || completedOrders.length > 0) {
+      console.log(`⚠️  Checkout session ${session.id} already processed. Checking if email was sent...`);
+      
+      // Check if email was sent for any of the orders
+      const ordersWithEmail = await Order.find({
+        stripeSessionId: session.id,
+        paymentStatus: 'completed',
+        emailSent: true
+      });
+
+      if (ordersWithEmail.length > 0) {
+        console.log(`✅ Email already sent for session ${session.id}. Skipping duplicate webhook.`);
+        return;
+      } else {
+        console.log(`⚠️  Session processed but email NOT sent. Attempting to resend email from existing data...`);
+        
+        // Collect license information from existing subscriptions
+        const existingSubscriptionsList = await Subscription.find({
+          stripeSubscriptionId: session.subscription,
+          userEmail: userEmail
+        });
+
+        const generatedLicenses = [];
+        let totalAmount = 0;
+
+        for (const subscription of existingSubscriptionsList) {
+          if (subscription.licenseKey) {
+            generatedLicenses.push({
+              productId: subscription.product,
+              productName: subscription.product === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud',
+              licenseKey: subscription.licenseKey,
+              ipAddress: subscription.ipAddress,
+              price: subscription.amount || 0
+            });
+            totalAmount += subscription.amount || 0;
+          }
+        }
+
+        // If we have licenses, send the email
+        if (generatedLicenses.length > 0) {
+          console.log(`📧 Resending license email to ${userEmail} with ${generatedLicenses.length} license(s)`);
+          console.log(`📧 Generated licenses:`, JSON.stringify(generatedLicenses.map(l => ({ 
+            productName: l.productName, 
+            hasLicenseKey: !!l.licenseKey,
+            ipAddress: l.ipAddress 
+          })), null, 2));
+          
+          try {
+            const emailResult = await sendMultipleLicensesEmail(
+              userEmail,
+              generatedLicenses,
+              totalAmount
+            );
+
+            if (emailResult && emailResult.success) {
+              console.log(`✅ Resent license email successfully: ${emailResult.messageId}`);
+              
+              // Update all orders to mark email as sent
+              await Order.updateMany(
+                { stripeSessionId: session.id },
+                { 
+                  emailSent: true, 
+                  emailSentAt: new Date() 
+                }
+              );
+            } else {
+              console.error(`❌ Failed to resend license email:`, emailResult?.error || 'Unknown error');
+            }
+          } catch (emailError) {
+            console.error('❌ Exception while resending license email:', emailError);
+            console.error('❌ Error stack:', emailError.stack);
+          }
+        } else {
+          console.error(`❌ No licenses found to resend email for session ${session.id}`);
+        }
+        
+        return; // Don't process again, we just resent the email
+      }
     }
 
     // Parse license details from metadata
@@ -328,29 +399,53 @@ const handleSubscriptionCheckout = async (session) => {
     // Send consolidated email with all licenses
     if (generatedLicenses.length > 0) {
       console.log(`📧 Sending consolidated email to ${userEmail} with ${generatedLicenses.length} license(s)`);
+      console.log(`📧 Generated licenses:`, JSON.stringify(generatedLicenses.map(l => ({ 
+        productName: l.productName, 
+        hasLicenseKey: !!l.licenseKey,
+        ipAddress: l.ipAddress 
+      })), null, 2));
       
-      const emailResult = await sendMultipleLicensesEmail(
-        userEmail,
-        generatedLicenses,
-        totalAmount
-      );
-
-      if (emailResult.success) {
-        console.log(`✅ Consolidated email sent successfully: ${emailResult.messageId}`);
-        
-        // Update all orders to mark email as sent
-        await Order.updateMany(
-          { stripeSessionId: session.id },
-          { 
-            emailSent: true, 
-            emailSentAt: new Date() 
-          }
+      try {
+        const emailResult = await sendMultipleLicensesEmail(
+          userEmail,
+          generatedLicenses,
+          totalAmount
         );
-      } else {
-        console.error(`❌ Failed to send consolidated email:`, emailResult.error);
+
+        if (emailResult && emailResult.success) {
+          console.log(`✅ Consolidated email sent successfully: ${emailResult.messageId}`);
+          
+          // Update all orders to mark email as sent
+          await Order.updateMany(
+            { stripeSessionId: session.id },
+            { 
+              emailSent: true, 
+              emailSentAt: new Date() 
+            }
+          );
+        } else {
+          console.error(`❌ Failed to send consolidated email:`, emailResult?.error || 'Unknown error');
+          
+          // Log all licenses for manual recovery
+          console.log(`⚠️  IMPORTANT: Licenses generated but email failed. Manual recovery needed:`);
+          generatedLicenses.forEach((lic, idx) => {
+            console.log(`   License ${idx + 1}: ${lic.productName} - Key: ${lic.licenseKey} - IP: ${lic.ipAddress}`);
+          });
+          
+          await Order.updateMany(
+            { stripeSessionId: session.id },
+            { 
+              emailSent: false, 
+              emailError: emailResult?.error || 'Unknown error' 
+            }
+          );
+        }
+      } catch (emailError) {
+        console.error('❌ Exception while sending license email:', emailError);
+        console.error('❌ Error stack:', emailError.stack);
         
         // Log all licenses for manual recovery
-        console.log(`⚠️  IMPORTANT: Licenses generated but email failed. Manual recovery needed:`);
+        console.log(`⚠️  IMPORTANT: Licenses generated but email exception occurred. Manual recovery needed:`);
         generatedLicenses.forEach((lic, idx) => {
           console.log(`   License ${idx + 1}: ${lic.productName} - Key: ${lic.licenseKey} - IP: ${lic.ipAddress}`);
         });
@@ -359,10 +454,12 @@ const handleSubscriptionCheckout = async (session) => {
           { stripeSessionId: session.id },
           { 
             emailSent: false, 
-            emailError: emailResult.error 
+            emailError: emailError.message || 'Exception occurred' 
           }
         );
       }
+    } else {
+      console.warn(`⚠️  No licenses generated, skipping email send for session ${session.id}`);
     }
 
     console.log(`✅ Subscription checkout processed: ${generatedLicenses.length} license(s) created`);
