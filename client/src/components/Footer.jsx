@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import logo from '../assets/images/cpanellogo.png'
 
 const Footer = () => {
   return (
@@ -7,7 +8,11 @@ const Footer = () => {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           <div>
             <Link to="/" className="inline-block mb-4">
-              <span className="text-2xl font-bold text-primary">Cpanelforless</span>
+              <img 
+                src={logo} 
+                alt="Cpanelforless" 
+                className="h-10 w-auto object-contain radius"
+              />
             </Link>
             <p className="text-gray-400">
               Your trusted source for cPanel licenses. Get the best deals on Admin and Pro licenses.
@@ -47,7 +52,7 @@ const Footer = () => {
           <div>
             <h4 className="font-semibold mb-4">Contact</h4>
             <p className="text-gray-400">
-              Email: support@cpanelforless.com<br />
+              Email: info@cpanelforless.com<br />
               Address: Cpanelforless.
                        650 – 33 City Centre Drive, Mississauga
                        Ontario, L5R 2N5
