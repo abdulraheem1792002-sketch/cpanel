@@ -13,6 +13,8 @@ const Success = () => {
     if (sessionId) {
       clearCart()
       setLoading(false)
+      
+    
     } else {
       setLoading(false)
     }

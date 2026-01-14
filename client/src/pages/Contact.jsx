@@ -65,8 +65,8 @@ const Contact = () => {
         </svg>
       ),
       title: 'Email Us',
-      content: 'support@cpanelforless.com',
-      link: 'mailto:support@cpanelforless.com',
+      content: 'info@cpanelforless.com',
+      link: 'mailto:info@cpanelforless.com',
       color: 'from-blue-500 to-cyan-600'
     },
     {
@@ -76,8 +76,8 @@ const Contact = () => {
         </svg>
       ),
       title: 'Call Us',
-      content: '+1 (555) 123-4567',
-      link: 'tel:+15551234567',
+      content: '+1905275-4888',
+      link: 'tel:+1 (905) 275-4888',
       color: 'from-green-500 to-emerald-600'
     },
     {
@@ -88,7 +88,7 @@ const Contact = () => {
         </svg>
       ),
       title: 'Visit Us',
-      content: '123 Business St, Suite 100',
+      content: 'Cpanelforless. 650 – 33 City Centre Drive, Mississauga Ontario, L5R 2N5',
       link: '#',
       color: 'from-purple-500 to-pink-600'
     },
@@ -212,15 +212,15 @@ const Contact = () => {
                     <span className="font-semibold">Monday - Friday:</span>
                     <span>9:00 AM - 6:00 PM EST</span>
                   </div>
-                  <div className="flex justify-between">
+                  {/* <div className="flex justify-between">
                     <span className="font-semibold">Saturday - Sunday:</span>
                     <span>10:00 AM - 4:00 PM EST</span>
-                  </div>
+                  </div> */}
                 </div>
               </div>
 
               {/* Social Media */}
-              <div className="bg-white rounded-2xl p-6 shadow-lg border border-gray-100">
+              {/* <div className="bg-white rounded-2xl p-6 shadow-lg border border-gray-100">
                 <h3 className="text-xl font-bold text-gray-800 mb-4">Follow Us</h3>
                 <div className="flex gap-4">
                   {socialLinks.map((social, index) => (
@@ -236,7 +236,7 @@ const Contact = () => {
                     </a>
                   ))}
                 </div>
-              </div>
+              </div> */}
             </div>
 
             {/* Contact Form */}
@@ -350,7 +350,7 @@ const Contact = () => {
       </section>
 
       {/* Map/Location Section */}
-      <section 
+      {/* <section 
         ref={(el) => (sectionsRef.current[3] = el)}
         data-index="3"
         className={`py-16 bg-gray-50 transition-all duration-1000 delay-400 ${
@@ -376,7 +376,7 @@ const Contact = () => {
             </div>
           </div>
         </div>
-      </section>
+      </section> */}
 
       {/* CTA Section */}
       <section className="py-16 bg-gradient-to-r from-primary to-orange-600 text-white">
@@ -387,13 +387,13 @@ const Contact = () => {
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <a
-              href="mailto:support@cpanelforless.com"
+              href="mailto:info@cpanelforless.com"
               className="inline-block bg-white text-primary px-8 py-3 rounded-lg font-semibold hover:bg-gray-100 transition-colors"
             >
               Email Support
             </a>
             <a
-              href="tel:+15551234567"
+              href="tel:+1905275-4888"
               className="inline-block bg-transparent border-2 border-white text-white px-8 py-3 rounded-lg font-semibold hover:bg-white hover:text-primary transition-colors"
             >
               Call Now

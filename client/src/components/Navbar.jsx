@@ -58,6 +58,16 @@ const Navbar = () => {
               About
             </Link>
             <Link
+              to="/blog"
+              className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                isActive('/blog') 
+                  ? 'text-primary border-b-2 border-primary' 
+                  : 'text-gray-700 hover:text-primary'
+              }`}
+            >
+              Blog
+            </Link>
+            <Link
               to="/pricing"
               className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
                 isActive('/pricing') 
@@ -190,6 +200,17 @@ const Navbar = () => {
                 }`}
               >
                 About
+              </Link>
+              <Link
+                to="/blog"
+                onClick={closeMobileMenu}
+                className={`block px-3 py-2 rounded-md text-base font-medium transition-colors ${
+                  isActive('/blog') 
+                    ? 'bg-primary text-white' 
+                    : 'text-gray-700 hover:bg-gray-100 hover:text-primary'
+                }`}
+              >
+                Blog
               </Link>
               <Link
                 to="/pricing"
