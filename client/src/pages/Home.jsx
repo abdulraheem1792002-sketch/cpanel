@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import bannerImage from '../assets/images/banner home.png'
+import bannerImage from '../assets/images/bg-home.png'
 
 const Home = () => {
   const [currentSlide, setCurrentSlide] = useState(0)
@@ -74,7 +74,7 @@ const Home = () => {
           <div className="inline-block bg-gradient-to-r from-red-500 to-orange-500 text-white px-8 py-3 rounded-full mb-6 shadow-2xl transform hover:scale-105 transition-transform">
             <span className="text-2xl font-bold"> 30% OFF - Limited Time Offer! </span>
           </div>
-          <h1 className="text-5xl font-bold mb-6">Welcome to Cpanelforless</h1>
+          <h1 className="text-5xl font-bold mb-6">WELCOME TO CPANELFORLESS</h1>
           <p className="text-xl mb-8 max-w-2xl mx-auto">
             Your trusted source for cPanel licenses. Get the best deals on Admin and Pro licenses 
             with instant delivery and 24/7 support.
