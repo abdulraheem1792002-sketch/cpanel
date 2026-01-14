@@ -4,7 +4,7 @@ import PDFDocument from 'pdfkit';
 import Subscription from '../models/Subscription.js';
 import License from '../models/License.js';
 import User from '../models/User.js';
-import { generateLicense } from '../services/cpanelService.js';
+import { generateLicense, expireLicense, reactivateLicenseInManage2 } from '../services/cpanelService.js';
 import { sendLicenseEmail, sendRenewalReminderEmail, sendRenewalWarningEmail, sendCancellationWarningEmail } from '../services/emailService.js';
 
 const router = express.Router();
@@ -110,14 +110,52 @@ router.post('/cancel/:subscriptionId', async (req, res) => {
       }
     }
 
-    subscription.cancelAtPeriodEnd = true;
     subscription.canceledAt = new Date();
+    
+    // Expire license in Manage2 portal if license key exists
+    let manage2Expired = false;
+    if (subscription.licenseKey && subscription.ipAddress) {
+      try {
+        const expireResult = await expireLicense(subscription.licenseKey, subscription.ipAddress);
+        if (expireResult.success) {
+          console.log(`✅ License ${subscription.licenseKey} expired in Manage2`);
+          manage2Expired = true;
+          // If Manage2 expiration succeeded, mark subscription as cancelled immediately
+          subscription.status = 'canceled';
+          subscription.cancelAtPeriodEnd = false; // Already cancelled, not waiting for period end
+        } else {
+          console.warn(`⚠️  Failed to expire license in Manage2: ${expireResult.error}`);
+          // If Manage2 expiration failed, set to cancel at period end
+          subscription.cancelAtPeriodEnd = true;
+          // Log the error for admin review
+          console.error(`❌ Manage2 expiration failed for license ${subscription.licenseKey}: ${expireResult.error}`);
+        }
+      } catch (error) {
+        console.error('❌ Error expiring license in Manage2:', error);
+        // If error occurred, set to cancel at period end
+        subscription.cancelAtPeriodEnd = true;
+      }
+    } else {
+      // No license key, just set to cancel at period end
+      subscription.cancelAtPeriodEnd = true;
+    }
+    
+    // Suspend license in database
+    if (subscription.licenseId) {
+      await License.findByIdAndUpdate(subscription.licenseId, { status: 'suspended' });
+    }
+    
     await subscription.save();
+
+    const message = manage2Expired 
+      ? 'Subscription cancelled. License has been expired in Manage2 portal.'
+      : 'Subscription will be canceled at the end of the current period. Note: License expiration in Manage2 failed - please check manually.';
 
     res.json({
       success: true,
-      message: 'Subscription will be canceled at the end of the current period',
-      subscription
+      message,
+      subscription,
+      manage2Expired
     });
   } catch (error) {
     console.error('Cancel subscription error:', error);
@@ -144,8 +182,8 @@ router.post('/reactivate/:subscriptionId', async (req, res) => {
 
     const stripe = getStripe();
     
-    // Handle different cancellation states
-    if (subscription.status === 'cancelled') {
+    // Handle different cancellation states (canceled or expired)
+    if (subscription.status === 'canceled' || subscription.status === 'expired') {
       // For fully cancelled subscriptions, we need to create a new Stripe subscription
       if (stripe && subscription.stripeCustomerId) {
         try {
@@ -162,6 +200,7 @@ router.post('/reactivate/:subscriptionId', async (req, res) => {
           }
 
           // Create a new subscription in Stripe
+          // Stripe will automatically create an invoice and charge the customer's default payment method
           const newStripeSubscription = await stripe.subscriptions.create({
             customer: subscription.stripeCustomerId,
             items: [{ price: priceId }],
@@ -169,8 +208,61 @@ router.post('/reactivate/:subscriptionId', async (req, res) => {
               subscriptionId: subscription._id.toString(),
               ipAddress: subscription.ipAddress,
               product: subscription.product
-            }
+            },
+            // Expand invoice to check payment status immediately
+            expand: ['latest_invoice.payment_intent']
           });
+
+          // Verify payment was collected
+          // When a subscription is created, Stripe automatically creates and attempts to pay the invoice
+          const invoiceId = newStripeSubscription.latest_invoice;
+          let paymentSuccessful = false;
+          
+          if (invoiceId) {
+            // If invoiceId is a string, retrieve the full invoice object
+            const invoice = typeof invoiceId === 'string' 
+              ? await stripe.invoices.retrieve(invoiceId, { expand: ['payment_intent'] })
+              : invoiceId;
+            
+            if (invoice.status === 'paid') {
+              paymentSuccessful = true;
+              console.log(`✅ Payment collected immediately: $${(invoice.amount_paid / 100).toFixed(2)}`);
+            } else if (invoice.payment_intent) {
+              const paymentIntent = typeof invoice.payment_intent === 'string'
+                ? await stripe.paymentIntents.retrieve(invoice.payment_intent)
+                : invoice.payment_intent;
+              
+              if (paymentIntent.status === 'succeeded') {
+                paymentSuccessful = true;
+                console.log(`✅ Payment succeeded: $${(paymentIntent.amount / 100).toFixed(2)}`);
+              } else if (paymentIntent.status === 'requires_payment_method') {
+                throw new Error('Payment method required. Please update your payment method in your account settings.');
+              } else if (paymentIntent.status === 'requires_action') {
+                throw new Error('Payment requires authentication. Please complete the payment authentication.');
+              } else {
+                throw new Error(`Payment failed with status: ${paymentIntent.status}. Please update your payment method.`);
+              }
+            } else if (invoice.status === 'open') {
+              // Invoice is open but not paid yet - try to pay it
+              try {
+                const paidInvoice = await stripe.invoices.pay(invoice.id);
+                if (paidInvoice.status === 'paid') {
+                  paymentSuccessful = true;
+                  console.log(`✅ Invoice paid successfully: $${(paidInvoice.amount_paid / 100).toFixed(2)}`);
+                }
+              } catch (payError) {
+                throw new Error(`Failed to process payment: ${payError.message}. Please update your payment method.`);
+              }
+            } else {
+              throw new Error(`Payment failed: Invoice status is ${invoice.status}. Please update your payment method.`);
+            }
+          }
+
+          if (!paymentSuccessful) {
+            // If payment failed, cancel the subscription we just created
+            await stripe.subscriptions.cancel(newStripeSubscription.id);
+            throw new Error('Payment could not be processed. Please update your payment method and try again.');
+          }
 
           // Update our subscription record
           subscription.stripeSubscriptionId = newStripeSubscription.id;
@@ -180,6 +272,24 @@ router.post('/reactivate/:subscriptionId', async (req, res) => {
           subscription.currentPeriodStart = new Date(newStripeSubscription.current_period_start * 1000);
           subscription.currentPeriodEnd = new Date(newStripeSubscription.current_period_end * 1000);
           subscription.nextBillingDate = new Date(newStripeSubscription.current_period_end * 1000);
+          
+          // Reactivate license in Manage2 portal
+          if (subscription.licenseKey) {
+            try {
+              const reactivateResult = await reactivateLicenseInManage2(subscription.licenseKey);
+              if (reactivateResult.success) {
+                console.log(`✅ License ${subscription.licenseKey} reactivated in Manage2`);
+              } else {
+                console.warn(`⚠️  Failed to reactivate license in Manage2: ${reactivateResult.error}`);
+                // Continue with reactivation even if Manage2 API fails
+              }
+            } catch (error) {
+              console.error('❌ Error reactivating license in Manage2:', error);
+              // Continue with reactivation even if Manage2 API fails
+            }
+          } else {
+            console.warn('⚠️  No license key found for subscription, cannot reactivate in Manage2');
+          }
           
           // Reactivate the associated license if exists
           if (subscription.licenseId) {
@@ -212,6 +322,22 @@ router.post('/reactivate/:subscriptionId', async (req, res) => {
         subscription.currentPeriodEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
         subscription.nextBillingDate = subscription.currentPeriodEnd;
         
+        // Reactivate license in Manage2 portal
+        if (subscription.licenseKey) {
+          try {
+            const reactivateResult = await reactivateLicenseInManage2(subscription.licenseKey);
+            if (reactivateResult.success) {
+              console.log(`✅ License ${subscription.licenseKey} reactivated in Manage2`);
+            } else {
+              console.warn(`⚠️  Failed to reactivate license in Manage2: ${reactivateResult.error}`);
+            }
+          } catch (error) {
+            console.error('❌ Error reactivating license in Manage2:', error);
+          }
+        } else {
+          console.warn('⚠️  No license key found for subscription, cannot reactivate in Manage2');
+        }
+        
         // Reactivate the associated license if exists
         if (subscription.licenseId) {
           await License.findByIdAndUpdate(subscription.licenseId, { status: 'active' });
@@ -235,6 +361,23 @@ router.post('/reactivate/:subscriptionId', async (req, res) => {
 
       subscription.cancelAtPeriodEnd = false;
       subscription.canceledAt = null;
+      
+      // Reactivate license in Manage2 if license key exists
+      if (subscription.licenseKey) {
+        try {
+          const reactivateResult = await reactivateLicenseInManage2(subscription.licenseKey);
+          if (reactivateResult.success) {
+            console.log(`✅ License ${subscription.licenseKey} reactivated in Manage2`);
+          } else {
+            console.warn(`⚠️  Failed to reactivate license in Manage2: ${reactivateResult.error}`);
+          }
+        } catch (error) {
+          console.error('❌ Error reactivating license in Manage2:', error);
+        }
+      } else {
+        console.warn('⚠️  No license key found for subscription, cannot reactivate in Manage2');
+      }
+      
       await subscription.save();
 
       return res.json({

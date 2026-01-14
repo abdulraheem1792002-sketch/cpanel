@@ -407,3 +407,378 @@ const generateMockLicense = async (product, orderId, ipAddress) => {
   };
 };
 
+/**
+ * Expire/Remove a cPanel license from Manage2 portal
+ * @param {string} licenseKey - The license key to expire (e.g., "L96070601")
+ * @param {string} ipAddress - The IP address associated with the license
+ * @returns {Promise<{success: boolean, message?: string, error?: string}>}
+ */
+export const expireLicense = async (licenseKey, ipAddress) => {
+  let apiKey = process.env.CPANEL_API_KEY;
+  const cpanelUser = process.env.CPANEL_USER;
+  const cpanelPassword = process.env.CPANEL_PASSWORD;
+  const cpanelPickup = process.env.CPANEL_PICKUP;
+  const cpanelService = process.env.CPANEL_SERVICE || 'M2API';
+
+  // If no API key but we have credentials, try to get one
+  if ((!apiKey || apiKey === 'your_cpanel_api_key') && cpanelUser && cpanelPassword && cpanelPickup) {
+    try {
+      apiKey = await getApiKeyFromRegistration(cpanelUser, cpanelPassword, cpanelPickup, cpanelService);
+    } catch (regError) {
+      console.error('❌ Failed to get API key for license expiration:', regError.message);
+      return {
+        success: false,
+        error: 'Failed to authenticate with cPanel API'
+      };
+    }
+  }
+
+  if (!apiKey || apiKey === 'your_cpanel_api_key') {
+    console.log('⚠️  CPANEL_API_KEY not configured, skipping Manage2 license expiration');
+    return {
+      success: false,
+      error: 'cPanel API key not configured'
+    };
+  }
+
+  try {
+    // Extract numeric license ID from license key (e.g., "L96070601" -> "96070601")
+    const licenseId = licenseKey.startsWith('L') ? licenseKey.substring(1) : licenseKey;
+
+    // Build query parameters for license expiration
+    // According to cPanel API docs: XMLlicenseExpire.cgi requires:
+    // - liscid (required): The license ID (numeric)
+    // - reason (recommended): Reason for expiration
+    // - expcode (optional): Expiration code (normal, noverify, etc.) - defaults to "normal"
+    // - apikey (required): API key for authentication
+    const params = new URLSearchParams({
+      apikey: apiKey,
+      liscid: licenseId, // Use 'liscid' parameter (not 'licenseid')
+      reason: 'Normal Cancellation - No Security Risk', // Recommended reason
+      expcode: 'normal' // Expiration code (normal, noverify, nocomplete, etc.)
+    });
+
+    // Add output format for JSON response
+    params.append('output', 'json');
+
+    if (cpanelUser) {
+      params.append('user', cpanelUser);
+    }
+
+    console.log('🗑️  Calling cPanel API to expire license...');
+    console.log(`   Endpoint: https://manage2.cpanel.net/XMLlicenseExpire.cgi`);
+    console.log(`   License Key: ${licenseKey} (ID: ${licenseId})`);
+    console.log(`   IP Address: ${ipAddress || 'N/A'}`);
+    console.log(`   Parameters: liscid=${licenseId}, reason=Normal Cancellation - No Security Risk, expcode=normal`);
+
+    try {
+      // Try with API key in query parameter first (standard method)
+      let response;
+      try {
+        response = await axios.get(
+          `https://manage2.cpanel.net/XMLlicenseExpire.cgi?${params.toString()}`,
+          {
+            headers: {
+              'Accept': 'application/json, application/xml, text/xml'
+            }
+          }
+        );
+      } catch (authError) {
+        // If API key method fails, try with Basic Auth (like registration)
+        if (cpanelUser && cpanelPassword && authError.response?.status === 401) {
+          console.log('⚠️  API key method failed, trying Basic Auth...');
+          const basicAuth = Buffer.from(`${cpanelUser}:${cpanelPassword}`).toString('base64');
+          
+          // Remove apikey from params, use Basic Auth instead
+          const authParams = new URLSearchParams({
+            liscid: licenseId,
+            reason: 'Normal Cancellation - No Security Risk',
+            expcode: 'normal',
+            output: 'json'
+          });
+          
+          response = await axios.get(
+            `https://manage2.cpanel.net/XMLlicenseExpire.cgi?${authParams.toString()}`,
+            {
+              headers: {
+                'Accept': 'application/json, application/xml, text/xml',
+                'Authorization': `Basic ${basicAuth}`
+              }
+            }
+          );
+        } else {
+          throw authError;
+        }
+      }
+
+      let responseData = response.data;
+      
+      // Log raw response for debugging
+      console.log('📥 Raw API response:', typeof responseData === 'string' ? responseData.substring(0, 500) : JSON.stringify(responseData).substring(0, 500));
+      
+      // Parse XML if needed (API may return XML even with output=json)
+      if (typeof responseData === 'string' && responseData.trim().startsWith('<')) {
+        const parser = new XMLParser({
+          ignoreAttributes: false,
+          attributeNamePrefix: '',
+          parseAttributeValue: true
+        });
+        responseData = parser.parse(responseData);
+        console.log('📄 Parsed XML response:', JSON.stringify(responseData, null, 2));
+      }
+
+      // Check for XML format response (XMLlicenseExpire element)
+      if (responseData.XMLlicenseExpire) {
+        const xmlResponse = responseData.XMLlicenseExpire;
+        if (xmlResponse.status === '1' || xmlResponse.status === 1 || xmlResponse.status === true) {
+          console.log(`✅ License ${licenseKey} expired successfully in Manage2`);
+          return {
+            success: true,
+            message: xmlResponse.reason || 'License expired successfully'
+          };
+        } else {
+          throw new Error(xmlResponse.reason || 'Failed to expire license');
+        }
+      }
+      
+      // Check for JSON format response (direct status check)
+      if (responseData.status === 1 || responseData.status === '1' || responseData.status === true) {
+        console.log(`✅ License ${licenseKey} expired successfully in Manage2`);
+        return {
+          success: true,
+          message: responseData.reason || 'License expired successfully'
+        };
+      }
+      
+      // If status is 0 or false, it's a failure
+      if (responseData.status === 0 || responseData.status === '0' || responseData.status === false) {
+        throw new Error(responseData.reason || 'Failed to expire license');
+      }
+      
+      // Log the full response for debugging if we get here
+      console.error('❌ Unexpected response format. Full response:', JSON.stringify(responseData, null, 2));
+      console.error('❌ Response type:', typeof responseData);
+      console.error('❌ Response keys:', Object.keys(responseData || {}));
+      
+      // Try to extract any useful information from the response
+      if (responseData && typeof responseData === 'object') {
+        // Check if there's any nested structure
+        for (const key in responseData) {
+          if (responseData[key] && typeof responseData[key] === 'object') {
+            const nested = responseData[key];
+            if (nested.status === 1 || nested.status === '1') {
+              console.log(`✅ Found success in nested structure: ${key}`);
+              return {
+                success: true,
+                message: nested.reason || 'License expired successfully'
+              };
+            }
+          }
+        }
+      }
+      
+      throw new Error(`Unexpected response format from cPanel API. Response: ${JSON.stringify(responseData)}`);
+      
+    } catch (error) {
+      const errorResponse = error.response?.data;
+      console.error('❌ Error expiring license in Manage2:', error.message);
+      
+      // Parse XML error response if present
+      if (typeof errorResponse === 'string' && errorResponse.trim().startsWith('<')) {
+        try {
+          const parser = new XMLParser();
+          const parsedError = parser.parse(errorResponse);
+          if (parsedError.XMLlicenseExpire) {
+            const xmlError = parsedError.XMLlicenseExpire;
+            const errorReason = xmlError.reason || 'Failed to expire license';
+            console.error('cPanel API Error:', errorReason);
+            return {
+              success: false,
+              error: errorReason
+            };
+          }
+        } catch (parseError) {
+          // If parsing fails, use original error
+        }
+      }
+      
+      return {
+        success: false,
+        error: error.message || 'Failed to expire license in Manage2'
+      };
+    }
+  } catch (error) {
+    console.error('❌ Error expiring license in Manage2:', error.message);
+    // Don't throw - allow subscription cancellation to proceed even if Manage2 API fails
+    return {
+      success: false,
+      error: error.message || 'Failed to expire license in Manage2'
+    };
+  }
+};
+
+/**
+ * Reactivate an expired license in Manage2 portal
+ * Uses XMLlicenseReActivate.cgi endpoint
+ * @param {string} licenseKey - The license key to reactivate (e.g., "L96321733")
+ * @returns {Promise<{success: boolean, licenseKey?: string, error?: string}>}
+ */
+export const reactivateLicenseInManage2 = async (licenseKey) => {
+  let apiKey = process.env.CPANEL_API_KEY;
+  const cpanelUser = process.env.CPANEL_USER;
+  const cpanelPassword = process.env.CPANEL_PASSWORD;
+  const cpanelPickup = process.env.CPANEL_PICKUP;
+  const cpanelService = process.env.CPANEL_SERVICE || 'M2API';
+
+  if (!licenseKey) {
+    return {
+      success: false,
+      error: 'License key is required for reactivation'
+    };
+  }
+
+  // If no API key but we have credentials, try to get one
+  if ((!apiKey || apiKey === 'your_cpanel_api_key') && cpanelUser && cpanelPassword && cpanelPickup) {
+    try {
+      apiKey = await getApiKeyFromRegistration(cpanelUser, cpanelPassword, cpanelPickup, cpanelService);
+    } catch (regError) {
+      console.error('❌ Failed to get API key for license reactivation:', regError.message);
+      return {
+        success: false,
+        error: 'Failed to authenticate with cPanel API'
+      };
+    }
+  }
+
+  if (!apiKey || apiKey === 'your_cpanel_api_key') {
+    console.log('⚠️  CPANEL_API_KEY not configured, skipping Manage2 license reactivation');
+    return {
+      success: false,
+      error: 'cPanel API key not configured'
+    };
+  }
+
+  try {
+    // Extract numeric license ID from license key (e.g., "L96321733" -> "96321733")
+    const licenseId = licenseKey.startsWith('L') ? licenseKey.substring(1) : licenseKey;
+
+    // Build query parameters for license reactivation
+    // According to cPanel API docs: XMLlicenseReActivate.cgi requires:
+    // - liscid (required): The license ID (numeric)
+    // - force (optional): Force reactivate (0 or 1, defaults to 0)
+    // - dryrun (optional): Show info without reactivating (0 or 1, defaults to 1, but we want 0 to actually reactivate)
+    const params = new URLSearchParams({
+      apikey: apiKey,
+      liscid: licenseId, // Use 'liscid' parameter
+      force: '0', // Don't force reactivate
+      dryrun: '0' // Actually reactivate (not just show info)
+    });
+
+    // Add output format for JSON response
+    params.append('output', 'json');
+
+    if (cpanelUser) {
+      params.append('user', cpanelUser);
+    }
+
+    console.log('🔄 Calling cPanel API to reactivate license...');
+    console.log(`   Endpoint: https://manage2.cpanel.net/XMLlicenseReActivate.cgi`);
+    console.log(`   License Key: ${licenseKey} (ID: ${licenseId})`);
+
+    try {
+      const response = await axios.get(
+        `https://manage2.cpanel.net/XMLlicenseReActivate.cgi?${params.toString()}`,
+        {
+          headers: {
+            'Accept': 'application/json, application/xml, text/xml'
+          }
+        }
+      );
+
+      let responseData = response.data;
+      
+      // Log raw response for debugging
+      console.log('📥 Raw API response:', typeof responseData === 'string' ? responseData.substring(0, 500) : JSON.stringify(responseData).substring(0, 500));
+      
+      // Parse XML if needed (API may return XML even with output=json)
+      if (typeof responseData === 'string' && responseData.trim().startsWith('<')) {
+        const parser = new XMLParser({
+          ignoreAttributes: false,
+          attributeNamePrefix: '',
+          parseAttributeValue: true
+        });
+        responseData = parser.parse(responseData);
+        console.log('📄 Parsed XML response:', JSON.stringify(responseData, null, 2));
+      }
+
+      // Check for XML format response (XMLlicenseReActivate element)
+      if (responseData.XMLlicenseReActivate) {
+        const xmlResponse = responseData.XMLlicenseReActivate;
+        if (xmlResponse.status === '1' || xmlResponse.status === 1 || xmlResponse.status === true) {
+          console.log(`✅ License ${licenseKey} reactivated successfully in Manage2`);
+          return {
+            success: true,
+            licenseKey: licenseKey, // Return the same license key (it's reactivated, not a new one)
+            message: xmlResponse.reason || 'License reactivated successfully'
+          };
+        } else {
+          throw new Error(xmlResponse.reason || 'Failed to reactivate license');
+        }
+      }
+      
+      // Check for JSON format response (direct status check)
+      if (responseData.status === 1 || responseData.status === '1' || responseData.status === true) {
+        console.log(`✅ License ${licenseKey} reactivated successfully in Manage2`);
+        return {
+          success: true,
+          licenseKey: licenseKey, // Return the same license key
+          message: responseData.reason || 'License reactivated successfully'
+        };
+      }
+      
+      // If status is 0 or false, it's a failure
+      if (responseData.status === 0 || responseData.status === '0' || responseData.status === false) {
+        throw new Error(responseData.reason || 'Failed to reactivate license');
+      }
+      
+      // Log the full response for debugging if we get here
+      console.error('❌ Unexpected response format. Full response:', JSON.stringify(responseData, null, 2));
+      throw new Error('Unexpected response format from cPanel API');
+      
+    } catch (error) {
+      const errorResponse = error.response?.data;
+      console.error('❌ Error reactivating license in Manage2:', error.message);
+      
+      // Parse XML error response if present
+      if (typeof errorResponse === 'string' && errorResponse.trim().startsWith('<')) {
+        try {
+          const parser = new XMLParser();
+          const parsedError = parser.parse(errorResponse);
+          if (parsedError.XMLlicenseReActivate) {
+            const xmlError = parsedError.XMLlicenseReActivate;
+            const errorReason = xmlError.reason || 'Failed to reactivate license';
+            console.error('cPanel API Error:', errorReason);
+            return {
+              success: false,
+              error: errorReason
+            };
+          }
+        } catch (parseError) {
+          // If parsing fails, use original error
+        }
+      }
+      
+      return {
+        success: false,
+        error: error.message || 'Failed to reactivate license in Manage2'
+      };
+    }
+  } catch (error) {
+    console.error('❌ Error reactivating license in Manage2:', error.message);
+    return {
+      success: false,
+      error: error.message || 'Failed to reactivate license in Manage2'
+    };
+  }
+};
+

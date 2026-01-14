@@ -70,6 +70,10 @@ const Home = () => {
         {/* Overlay for better text readability */}
         <div className="absolute inset-0 bg-black bg-opacity-40"></div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+          {/* 30% Off Banner */}
+          <div className="inline-block bg-gradient-to-r from-red-500 to-orange-500 text-white px-8 py-3 rounded-full mb-6 shadow-2xl transform hover:scale-105 transition-transform">
+            <span className="text-2xl font-bold"> 30% OFF - Limited Time Offer! </span>
+          </div>
           <h1 className="text-5xl font-bold mb-6">Welcome to Cpanelforless</h1>
           <p className="text-xl mb-8 max-w-2xl mx-auto">
             Your trusted source for cPanel licenses. Get the best deals on Admin and Pro licenses 

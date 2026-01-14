@@ -5,6 +5,7 @@ import User from '../models/User.js';
 import Order from '../models/Order.js';
 import License from '../models/License.js';
 import Subscription from '../models/Subscription.js';
+import { expireLicense, reactivateLicenseInManage2 } from '../services/cpanelService.js';
 
 const router = express.Router();
 
@@ -525,7 +526,23 @@ router.put('/subscriptions/:id/status', async (req, res) => {
       subscription.cancelAtPeriodEnd = false;
       subscription.canceledAt = null;
       
-      // Reactivate associated license
+      // Reactivate license in Manage2 portal
+      if (subscription.licenseKey) {
+        try {
+          const reactivateResult = await reactivateLicenseInManage2(subscription.licenseKey);
+          if (reactivateResult.success) {
+            console.log(`✅ License ${subscription.licenseKey} reactivated in Manage2`);
+          } else {
+            console.warn(`⚠️  Failed to reactivate license in Manage2: ${reactivateResult.error}`);
+          }
+        } catch (error) {
+          console.error('❌ Error reactivating license in Manage2:', error);
+        }
+      } else {
+        console.warn('⚠️  No license key found for subscription, cannot reactivate in Manage2');
+      }
+      
+      // Reactivate associated license in database
       if (subscription.licenseId) {
         await License.findByIdAndUpdate(subscription.licenseId, { status: 'active' });
       }
@@ -535,7 +552,21 @@ router.put('/subscriptions/:id/status', async (req, res) => {
     if (status === 'canceled' || status === 'expired') {
       subscription.canceledAt = subscription.canceledAt || new Date();
       
-      // Suspend associated license
+      // Expire license in Manage2 portal if license key exists
+      if (subscription.licenseKey && subscription.ipAddress) {
+        try {
+          const expireResult = await expireLicense(subscription.licenseKey, subscription.ipAddress);
+          if (expireResult.success) {
+            console.log(`✅ License ${subscription.licenseKey} expired in Manage2`);
+          } else {
+            console.warn(`⚠️  Failed to expire license in Manage2: ${expireResult.error}`);
+          }
+        } catch (error) {
+          console.error('❌ Error expiring license in Manage2:', error);
+        }
+      }
+      
+      // Suspend associated license in database
       if (subscription.licenseId) {
         await License.findByIdAndUpdate(subscription.licenseId, { status: 'suspended' });
       }

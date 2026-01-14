@@ -14,7 +14,21 @@ const Success = () => {
       clearCart()
       setLoading(false)
       
-    
+      // Google Ads Conversion Tracking - Simple Image Pixel Method
+       const conversionId = import.meta.env.VITE_GOOGLE_ADS_CONVERSION_ID
+      const conversionLabel = import.meta.env.VITE_GOOGLE_ADS_CONVERSION_LABEL
+      
+      if (conversionId && conversionLabel) {
+        // Create invisible image pixel to track conversion
+        const img = document.createElement('img')
+        img.src = `https://www.googleadservices.com/pagead/conversion/${conversionId}/?label=${conversionLabel}&guid=ON&script=0`
+        img.width = 1
+        img.height = 1
+        img.style.display = 'none'
+        document.body.appendChild(img)
+        
+        console.log('✅ Google Ads conversion tracked')
+      }
     } else {
       setLoading(false)
     }

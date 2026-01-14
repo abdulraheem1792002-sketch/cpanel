@@ -517,12 +517,24 @@ const handleInvoicePaymentSucceeded = async (invoice) => {
   try {
     if (!invoice.subscription) return; // Not a subscription invoice
 
+    const stripe = getStripe();
+    if (!stripe) {
+      console.error('❌ Stripe not configured, cannot process invoice payment');
+      return;
+    }
+
+    // Retrieve the full subscription object from Stripe to get accurate billing dates
+    const stripeSubscription = await stripe.subscriptions.retrieve(invoice.subscription);
+
     // Find all subscriptions with this stripe subscription ID
     const subscriptions = await Subscription.find({
       stripeSubscriptionId: invoice.subscription
     });
 
-    if (subscriptions.length === 0) return;
+    if (subscriptions.length === 0) {
+      console.log(`⚠️  No subscriptions found for Stripe subscription: ${invoice.subscription}`);
+      return;
+    }
 
     const userEmail = subscriptions[0].userEmail;
     let totalAmount = 0;
@@ -537,27 +549,16 @@ const handleInvoicePaymentSucceeded = async (invoice) => {
         }
       }
 
-      // Update dates based on purchase day
-      const now = new Date();
-      subscription.currentPeriodStart = now;
+      // Use Stripe's actual billing period dates (more accurate than recalculating)
+      subscription.currentPeriodStart = new Date(stripeSubscription.current_period_start * 1000);
+      subscription.currentPeriodEnd = new Date(stripeSubscription.current_period_end * 1000);
       
-      const purchaseDay = subscription.purchaseDay || 10;
-      const nextMonth = now.getMonth() + 1;
-      const nextYear = nextMonth > 11 ? now.getFullYear() + 1 : now.getFullYear();
-      const actualNextMonth = nextMonth > 11 ? 0 : nextMonth;
-      
-      const nextDueDate = new Date(nextYear, actualNextMonth, purchaseDay);
-      
-      if (nextDueDate.getDate() !== purchaseDay) {
-        nextDueDate.setDate(0);
-      }
-      
-      subscription.currentPeriodEnd = nextDueDate;
-      
-      const nextBillingDate = new Date(nextDueDate);
+      // Calculate next billing date (7 days before period ends)
+      const nextBillingDate = new Date(stripeSubscription.current_period_end * 1000);
       nextBillingDate.setDate(nextBillingDate.getDate() - 7);
       subscription.nextBillingDate = nextBillingDate;
       
+      // Reset reminder flags for new billing period
       subscription.reminder7DaysSent = false;
       subscription.reminder3DaysSent = false;
       subscription.reminder1DaySent = false;
@@ -568,6 +569,7 @@ const handleInvoicePaymentSucceeded = async (invoice) => {
     }
 
     console.log(`✅ ${subscriptions.length} subscription(s) renewed for ${userEmail} - Total: $${totalAmount.toFixed(2)}`);
+    console.log(`   Next billing date: ${subscriptions[0].nextBillingDate.toLocaleDateString()}`);
     // Note: License keys remain the same, no new email needed for renewal
     // Customer already has their license key from initial purchase
   } catch (error) {

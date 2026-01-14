@@ -505,7 +505,7 @@ const Dashboard = () => {
                                       {isLoading ? 'Processing...' : 'Reactivate'}
                                     </button>
                                   )}
-                                  {sub.status === 'cancelled' && (
+                                  {(sub.status === 'canceled' || sub.status === 'expired') && (
                                     <button
                                       onClick={() => openReactivateConfirmation(subId, true)}
                                       disabled={isLoading}
@@ -629,8 +629,8 @@ const Dashboard = () => {
                                   )}
                                 </button>
                               )}
-                              {/* Reactivate button for fully cancelled subscriptions */}
-                              {sub.status === 'cancelled' && (
+                              {/* Reactivate button for fully cancelled or expired subscriptions */}
+                              {(sub.status === 'canceled' || sub.status === 'expired') && (
                                 <button
                                   onClick={() => openReactivateConfirmation(subId, true)}
                                   disabled={isLoading}
