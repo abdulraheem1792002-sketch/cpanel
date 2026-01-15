@@ -32,10 +32,10 @@ const Pricing = () => {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-      <div className="text-center mb-12">
-        <h1 className="text-4xl font-bold mb-4">Choose Your Plan</h1>
-        <p className="text-gray-600 text-lg">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+      <div className="text-center mb-8 sm:mb-12">
+        <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-3 sm:mb-4">Choose Your Plan</h1>
+        <p className="text-sm sm:text-base md:text-lg text-gray-600 px-2">
           Select the perfect cPanel license for your needs
         </p>
       </div>
@@ -46,11 +46,11 @@ const Pricing = () => {
         ))}
       </div>
 
-      <div className="mt-12 text-center">
-        <p className="text-gray-600 mb-4">
+      <div className="mt-8 sm:mt-12 text-center px-2">
+        <p className="text-sm sm:text-base text-gray-600 mb-3 sm:mb-4">
           All plans include instant delivery and 24/7 support
         </p>
-        <p className="text-sm text-gray-500">
+        <p className="text-xs sm:text-sm text-gray-500">
           * Custom branding and additional accounts are not included in these plans
         </p>
       </div>

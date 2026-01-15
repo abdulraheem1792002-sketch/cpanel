@@ -35,40 +35,40 @@ const About = () => {
     <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white">
       {/* Hero Section */}
       <section 
-        className="relative text-white py-20 overflow-hidden bg-cover bg-center bg-no-repeat"
+        className="relative text-white py-12 sm:py-16 md:py-20 overflow-hidden bg-cover bg-center bg-no-repeat"
         style={{ backgroundImage: `url(${aboutBanner})` }}
       >
         {/* Overlay for better text readability */}
         <div className="absolute inset-0 bg-black bg-opacity-50"></div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h1 className="text-5xl md:text-6xl font-bold mb-6">
+          <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl xl:text-6xl font-bold mb-4 sm:mb-6 px-2">
             About Cpanelforless
           </h1>
-          <p className="text-xl md:text-2xl max-w-3xl mx-auto opacity-90">
+          <p className="text-base sm:text-lg md:text-xl lg:text-2xl max-w-3xl mx-auto opacity-90 px-2">
             Your trusted partner in cPanel licensing solutions
           </p>
         </div>
       </section>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 md:py-16">
         {/* Who We Are Section */}
         <section
           ref={(el) => (sectionsRef.current[0] = el)}
           data-index="0"
-          className={`mb-16 transition-all duration-1000 ${
+          className={`mb-8 sm:mb-12 md:mb-16 transition-all duration-1000 ${
             isVisible[0] ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'
           }`}
         >
-          <div className="bg-white rounded-2xl shadow-xl p-8 md:p-12 hover:shadow-2xl transition-shadow duration-300 border border-gray-100">
-            <div className="flex items-center mb-6">
-              <div className="w-16 h-16 bg-gradient-to-br from-primary to-orange-600 rounded-xl flex items-center justify-center mr-4 transform hover:rotate-6 transition-transform duration-300">
-                <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="bg-white rounded-2xl shadow-xl p-4 sm:p-6 md:p-8 lg:p-12 hover:shadow-2xl transition-shadow duration-300 border border-gray-100">
+            <div className="flex items-center mb-4 sm:mb-6">
+              <div className="w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 bg-gradient-to-br from-primary to-orange-600 rounded-xl flex items-center justify-center mr-3 sm:mr-4 transform hover:rotate-6 transition-transform duration-300">
+                <svg className="w-6 h-6 sm:w-7 sm:h-7 md:w-8 md:h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                 </svg>
               </div>
-              <h2 className="text-3xl md:text-4xl font-bold text-primary">Who We Are</h2>
+              <h2 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-bold text-primary">Who We Are</h2>
             </div>
-            <p className="text-lg text-gray-700 leading-relaxed">
+            <p className="text-sm sm:text-base md:text-lg text-gray-700 leading-relaxed">
               License Pal is a trusted provider of cPanel licenses, dedicated to helping businesses 
               and agencies manage their web hosting infrastructure efficiently. We understand the 
               importance of reliable hosting control panels and strive to make cPanel licenses 
@@ -85,16 +85,16 @@ const About = () => {
             isVisible[1] ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'
           }`}
         >
-          <div className="bg-gradient-to-br from-primary/10 to-orange-100 rounded-2xl shadow-xl p-8 md:p-12 hover:shadow-2xl transition-all duration-300 border border-primary/20">
-            <div className="flex items-center mb-6">
-              <div className="w-16 h-16 bg-gradient-to-br from-primary to-orange-600 rounded-xl flex items-center justify-center mr-4 transform hover:scale-110 transition-transform duration-300">
-                <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="bg-gradient-to-br from-primary/10 to-orange-100 rounded-2xl shadow-xl p-4 sm:p-6 md:p-8 lg:p-12 hover:shadow-2xl transition-all duration-300 border border-primary/20">
+            <div className="flex items-center mb-4 sm:mb-6">
+              <div className="w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 bg-gradient-to-br from-primary to-orange-600 rounded-xl flex items-center justify-center mr-3 sm:mr-4 transform hover:scale-110 transition-transform duration-300">
+                <svg className="w-6 h-6 sm:w-7 sm:h-7 md:w-8 md:h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
               </div>
-              <h2 className="text-3xl md:text-4xl font-bold text-primary">Our Mission</h2>
+              <h2 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-bold text-primary">Our Mission</h2>
             </div>
-            <p className="text-lg text-gray-700 leading-relaxed">
+            <p className="text-sm sm:text-base md:text-lg text-gray-700 leading-relaxed">
               Our mission is to simplify the process of acquiring and managing cPanel licenses. 
               We provide transparent pricing, instant delivery, and exceptional customer support 
               to ensure your hosting operations run smoothly.
@@ -106,18 +106,18 @@ const About = () => {
         <section
           ref={(el) => (sectionsRef.current[2] = el)}
           data-index="2"
-          className={`mb-16 transition-all duration-1000 delay-300 ${
+          className={`mb-8 sm:mb-12 md:mb-16 transition-all duration-1000 delay-300 ${
             isVisible[2] ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'
           }`}
         >
-          <div className="bg-white rounded-2xl shadow-xl p-8 md:p-12 hover:shadow-2xl transition-shadow duration-300 border border-gray-100">
-            <div className="flex items-center mb-8">
-              <div className="w-16 h-16 bg-gradient-to-br from-primary to-orange-600 rounded-xl flex items-center justify-center mr-4 transform hover:-rotate-6 transition-transform duration-300">
-                <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="bg-white rounded-2xl shadow-xl p-4 sm:p-6 md:p-8 lg:p-12 hover:shadow-2xl transition-shadow duration-300 border border-gray-100">
+            <div className="flex items-center mb-6 sm:mb-8">
+              <div className="w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 bg-gradient-to-br from-primary to-orange-600 rounded-xl flex items-center justify-center mr-3 sm:mr-4 transform hover:-rotate-6 transition-transform duration-300">
+                <svg className="w-6 h-6 sm:w-7 sm:h-7 md:w-8 md:h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
                 </svg>
               </div>
-              <h2 className="text-3xl md:text-4xl font-bold text-primary">What We Offer</h2>
+              <h2 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-bold text-primary">What We Offer</h2>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {[

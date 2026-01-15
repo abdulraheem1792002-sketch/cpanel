@@ -64,24 +64,24 @@ const Home = () => {
     <div>
       {/* Hero Section */}
       <section 
-        className="relative text-white py-20 bg-cover bg-center bg-no-repeat"
+        className="relative text-white py-12 sm:py-16 md:py-20 bg-cover bg-center bg-no-repeat"
         style={{ backgroundImage: `url(${bannerImage})` }}
       >
         {/* Overlay for better text readability */}
         <div className="absolute inset-0 bg-black bg-opacity-40"></div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           {/* 30% Off Banner */}
-          <div className="inline-block bg-gradient-to-r from-red-500 to-orange-500 text-white px-8 py-3 rounded-full mb-6 shadow-2xl transform hover:scale-105 transition-transform">
-            <span className="text-2xl font-bold"> 30% OFF - Limited Time Offer! </span>
+          <div className="inline-block bg-gradient-to-r from-red-500 to-orange-500 text-white px-4 sm:px-6 md:px-8 py-2 sm:py-3 rounded-full mb-4 sm:mb-6 shadow-2xl transform hover:scale-105 transition-transform">
+            <span className="text-sm sm:text-base md:text-xl lg:text-2xl font-bold"> 30% OFF - Limited Time Offer! </span>
           </div>
-          <h1 className="text-5xl font-bold mb-6">WELCOME TO CPANELFORLESS</h1>
-          <p className="text-xl mb-8 max-w-2xl mx-auto">
+          <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold mb-4 sm:mb-6 px-2">WELCOME TO CPANELFORLESS</h1>
+          <p className="text-base sm:text-lg md:text-xl mb-6 sm:mb-8 max-w-2xl mx-auto px-2">
             Your trusted source for cPanel licenses. Get the best deals on Admin and Pro licenses 
             with instant delivery and 24/7 support.
           </p>
           <Link
             to="/pricing"
-            className="inline-block bg-white text-primary px-8 py-3 rounded-lg font-semibold hover:bg-gray-100 transition-colors"
+            className="inline-block bg-white text-primary px-6 sm:px-8 py-2 sm:py-3 rounded-lg font-semibold hover:bg-gray-100 transition-colors text-sm sm:text-base"
           >
             View Pricing
           </Link>
@@ -89,9 +89,9 @@ const Home = () => {
       </section>
 
       {/* Features Section */}
-      <section className="py-16 bg-gray-50">
+      <section className="py-12 sm:py-16 bg-gray-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 className="text-3xl font-bold text-center mb-12">Why Choose Cpanelforless?</h2>
+          <h2 className="text-2xl sm:text-3xl font-bold text-center mb-8 sm:mb-12">Why Choose Cpanelforless?</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             <div className="bg-white p-6 rounded-lg shadow-md text-center">
               <div className="flex justify-center mb-4">
@@ -158,34 +158,34 @@ const Home = () => {
       </section>
 
       {/* Stats Section */}
-      <section className="py-16 bg-gradient-to-r from-primary to-orange-600 text-white">
+      <section className="py-12 sm:py-16 bg-gradient-to-r from-primary to-orange-600 text-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 md:gap-8 text-center">
             <div className="transform hover:scale-110 transition-transform duration-300">
-              <div className="text-4xl md:text-5xl font-bold mb-2">1000+</div>
-              <div className="text-orange-100">Happy Customers</div>
+              <div className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold mb-1 sm:mb-2">1000+</div>
+              <div className="text-xs sm:text-sm md:text-base text-orange-100">Happy Customers</div>
             </div>
             <div className="transform hover:scale-110 transition-transform duration-300">
-              <div className="text-4xl md:text-5xl font-bold mb-2">24/7</div>
-              <div className="text-orange-100">Support Available</div>
+              <div className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold mb-1 sm:mb-2">24/7</div>
+              <div className="text-xs sm:text-sm md:text-base text-orange-100">Support Available</div>
             </div>
             <div className="transform hover:scale-110 transition-transform duration-300">
-              <div className="text-4xl md:text-5xl font-bold mb-2">99.9%</div>
-              <div className="text-orange-100">Uptime Guarantee</div>
+              <div className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold mb-1 sm:mb-2">99.9%</div>
+              <div className="text-xs sm:text-sm md:text-base text-orange-100">Uptime Guarantee</div>
             </div>
             <div className="transform hover:scale-110 transition-transform duration-300">
-              <div className="text-4xl md:text-5xl font-bold mb-2">Instant</div>
-              <div className="text-orange-100">License Delivery</div>
+              <div className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold mb-1 sm:mb-2">Instant</div>
+              <div className="text-xs sm:text-sm md:text-base text-orange-100">License Delivery</div>
             </div>
           </div>
         </div>
       </section>
 
       {/* How It Works Section */}
-      <section className="py-16 bg-white">
+      <section className="py-12 sm:py-16 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 className="text-3xl md:text-4xl font-bold text-center mb-4">How It Works</h2>
-          <p className="text-gray-600 text-center mb-12 max-w-2xl mx-auto">
+          <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-center mb-3 sm:mb-4">How It Works</h2>
+          <p className="text-sm sm:text-base text-gray-600 text-center mb-8 sm:mb-12 max-w-2xl mx-auto px-2">
             Get your cPanel license in just three simple steps
           </p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
@@ -223,14 +223,14 @@ const Home = () => {
             ].map((item, index) => (
               <div
                 key={index}
-                className="relative bg-gradient-to-br from-gray-50 to-white p-8 rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-2 border border-gray-100"
+                className="relative bg-gradient-to-br from-gray-50 to-white p-4 sm:p-6 md:p-8 rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-2 border border-gray-100"
               >
-                <div className="absolute top-4 right-4 text-6xl font-bold text-primary opacity-10">{item.step}</div>
-                <div className="w-16 h-16 bg-gradient-to-br from-primary to-orange-600 rounded-xl flex items-center justify-center text-white mb-6 transform hover:rotate-6 transition-transform duration-300">
+                <div className="absolute top-2 right-2 sm:top-4 sm:right-4 text-4xl sm:text-5xl md:text-6xl font-bold text-primary opacity-10">{item.step}</div>
+                <div className="w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 bg-gradient-to-br from-primary to-orange-600 rounded-xl flex items-center justify-center text-white mb-4 sm:mb-6 transform hover:rotate-6 transition-transform duration-300">
                   {item.icon}
                 </div>
-                <h3 className="text-xl font-bold mb-3 text-gray-800">{item.title}</h3>
-                <p className="text-gray-600 leading-relaxed">{item.description}</p>
+                <h3 className="text-lg sm:text-xl font-bold mb-2 sm:mb-3 text-gray-800">{item.title}</h3>
+                <p className="text-sm sm:text-base text-gray-600 leading-relaxed">{item.description}</p>
               </div>
             ))}
           </div>
@@ -238,11 +238,11 @@ const Home = () => {
       </section>
 
       {/* Benefits Section */}
-      <section className="py-16 bg-gray-50">
+      <section className="py-12 sm:py-16 bg-gray-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl md:text-4xl font-bold mb-4">Why cPanel Licenses Matter</h2>
-            <p className="text-gray-600 text-lg max-w-2xl mx-auto">
+          <div className="text-center mb-8 sm:mb-12">
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-3 sm:mb-4">Why cPanel Licenses Matter</h2>
+            <p className="text-sm sm:text-base md:text-lg text-gray-600 max-w-2xl mx-auto px-2">
               Empower your hosting business with the industry's leading control panel
             </p>
           </div>
@@ -320,11 +320,11 @@ const Home = () => {
       </section>
 
       {/* Testimonials Section */}
-      <section className="py-16 bg-white">
+      <section className="py-12 sm:py-16 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl md:text-4xl font-bold mb-4">What Our Customers Say</h2>
-            <p className="text-gray-600 text-lg">Trusted by hosting providers worldwide</p>
+          <div className="text-center mb-8 sm:mb-12">
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-3 sm:mb-4">What Our Customers Say</h2>
+            <p className="text-sm sm:text-base md:text-lg text-gray-600">Trusted by hosting providers worldwide</p>
           </div>
           
           {/* Slider Container */}
@@ -367,7 +367,7 @@ const Home = () => {
             {/* Navigation Buttons */}
             <button
               onClick={prevSlide}
-              className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-4 sm:-translate-x-12 bg-white rounded-full p-2 sm:p-3 shadow-lg hover:shadow-xl transition-all duration-300 hover:bg-primary hover:text-white text-primary border border-gray-200 z-10"
+              className="absolute left-2 sm:left-0 top-1/2 -translate-y-1/2 sm:-translate-x-12 bg-white rounded-full p-2 sm:p-3 shadow-lg hover:shadow-xl transition-all duration-300 hover:bg-primary hover:text-white text-primary border border-gray-200 z-10"
               aria-label="Previous testimonial"
             >
               <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -376,7 +376,7 @@ const Home = () => {
             </button>
             <button
               onClick={nextSlide}
-              className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-4 sm:translate-x-12 bg-white rounded-full p-2 sm:p-3 shadow-lg hover:shadow-xl transition-all duration-300 hover:bg-primary hover:text-white text-primary border border-gray-200 z-10"
+              className="absolute right-2 sm:right-0 top-1/2 -translate-y-1/2 sm:translate-x-12 bg-white rounded-full p-2 sm:p-3 shadow-lg hover:shadow-xl transition-all duration-300 hover:bg-primary hover:text-white text-primary border border-gray-200 z-10"
               aria-label="Next testimonial"
             >
               <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -404,11 +404,11 @@ const Home = () => {
       </section>
 
       {/* FAQ Section */}
-      <section className="py-16 bg-gray-50">
+      <section className="py-12 sm:py-16 bg-gray-50">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl md:text-4xl font-bold mb-4">Frequently Asked Questions</h2>
-            <p className="text-gray-600 text-lg">Everything you need to know about our licenses</p>
+          <div className="text-center mb-8 sm:mb-12">
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-3 sm:mb-4">Frequently Asked Questions</h2>
+            <p className="text-sm sm:text-base md:text-lg text-gray-600">Everything you need to know about our licenses</p>
           </div>
           <div className="space-y-3 sm:space-y-4">
             {[
@@ -478,22 +478,22 @@ const Home = () => {
       </section>
 
       {/* CTA Section */}
-      <section className="py-16 bg-gradient-to-r from-primary to-orange-600 text-white">
+      <section className="py-12 sm:py-16 bg-gradient-to-r from-primary to-orange-600 text-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-3xl md:text-4xl font-bold mb-4">Ready to Get Started?</h2>
-          <p className="text-xl mb-8 max-w-2xl mx-auto opacity-90">
+          <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-3 sm:mb-4">Ready to Get Started?</h2>
+          <p className="text-base sm:text-lg md:text-xl mb-6 sm:mb-8 max-w-2xl mx-auto opacity-90 px-2">
             Choose the perfect cPanel license for your needs and start managing your hosting infrastructure today.
           </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
+          <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center">
             <Link
               to="/pricing"
-              className="inline-block bg-white text-primary px-8 py-3 rounded-lg font-semibold hover:bg-gray-100 transition-colors"
+              className="inline-block bg-white text-primary px-6 sm:px-8 py-2 sm:py-3 rounded-lg font-semibold hover:bg-gray-100 transition-colors text-sm sm:text-base"
             >
               View Plans
             </Link>
             <Link
               to="/contact"
-              className="inline-block bg-transparent border-2 border-white text-white px-8 py-3 rounded-lg font-semibold hover:bg-white hover:text-primary transition-colors"
+              className="inline-block bg-transparent border-2 border-white text-white px-6 sm:px-8 py-2 sm:py-3 rounded-lg font-semibold hover:bg-white hover:text-primary transition-colors text-sm sm:text-base"
             >
               Contact Us
             </Link>

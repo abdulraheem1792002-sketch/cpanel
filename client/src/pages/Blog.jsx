@@ -257,14 +257,14 @@ const Blog = () => {
     <div className="min-h-screen bg-gray-50">
       {/* Hero Section */}
       <section 
-        className="relative text-white py-20 bg-cover bg-center bg-no-repeat"
+        className="relative text-white py-12 sm:py-16 md:py-20 bg-cover bg-center bg-no-repeat"
         style={{ backgroundImage: `url(${bannerImage})` }}
       >
         {/* Overlay for better text readability */}
         <div className="absolute inset-0 bg-black bg-opacity-40"></div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h1 className="text-4xl md:text-5xl font-bold mb-4">Blog</h1>
-          <p className="text-xl md:text-2xl opacity-90 max-w-2xl mx-auto">
+          <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold mb-3 sm:mb-4 px-2">Blog</h1>
+          <p className="text-base sm:text-lg md:text-xl lg:text-2xl opacity-90 max-w-2xl mx-auto px-2">
             Insights, guides, and tips about cPanel licenses, web hosting, and running a successful hosting business
           </p>
         </div>
@@ -308,7 +308,7 @@ const Blog = () => {
               ) : null}
               <div className="p-6">
                 {!post.isImage && (
-                  <div className="text-5xl mb-4 text-center group-hover:scale-110 transition-transform duration-300">
+                  <div className="text-3xl sm:text-4xl md:text-5xl mb-4 text-center group-hover:scale-110 transition-transform duration-300">
                     {post.image}
                   </div>
                 )}
@@ -339,9 +339,9 @@ const Blog = () => {
         </div>
 
         {/* CTA Section */}
-        <div className="mt-16 bg-gradient-to-r from-primary to-orange-600 rounded-2xl p-8 md:p-12 text-white text-center">
-          <h2 className="text-3xl md:text-4xl font-bold mb-4">Ready to Get Started?</h2>
-          <p className="text-xl mb-8 opacity-90 max-w-2xl mx-auto">
+        <div className="mt-8 sm:mt-12 md:mt-16 bg-gradient-to-r from-primary to-orange-600 rounded-2xl p-6 sm:p-8 md:p-12 text-white text-center">
+          <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-3 sm:mb-4">Ready to Get Started?</h2>
+          <p className="text-base sm:text-lg md:text-xl mb-6 sm:mb-8 opacity-90 max-w-2xl mx-auto px-2">
             Get your cPanel license today and start managing your hosting infrastructure with confidence.
           </p>
           <Link

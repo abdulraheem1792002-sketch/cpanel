@@ -134,14 +134,14 @@ const Contact = () => {
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white">
       {/* Hero Section */}
-      <section className="relative py-20 bg-gradient-to-r from-primary to-orange-600 text-white overflow-hidden">
+      <section className="relative py-12 sm:py-16 md:py-20 bg-gradient-to-r from-primary to-orange-600 text-white overflow-hidden">
         <div className="absolute inset-0 opacity-10">
           <div className="absolute top-0 left-0 w-96 h-96 bg-white rounded-full blur-3xl"></div>
           <div className="absolute bottom-0 right-0 w-96 h-96 bg-white rounded-full blur-3xl"></div>
         </div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h1 className="text-5xl md:text-6xl font-bold mb-6">Get in Touch</h1>
-          <p className="text-xl md:text-2xl max-w-3xl mx-auto opacity-90">
+          <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl xl:text-6xl font-bold mb-4 sm:mb-6 px-2">Get in Touch</h1>
+          <p className="text-base sm:text-lg md:text-xl lg:text-2xl max-w-3xl mx-auto opacity-90 px-2">
             Have a question or need help? We're here to assist you 24/7
           </p>
         </div>
@@ -151,14 +151,14 @@ const Contact = () => {
       <section 
         ref={(el) => (sectionsRef.current[0] = el)}
         data-index="0"
-        className={`py-16 transition-all duration-1000 ${
+        className={`py-8 sm:py-12 md:py-16 transition-all duration-1000 ${
           isVisible[0] ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'
         }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl md:text-4xl font-bold text-primary mb-4">Contact Methods</h2>
-            <p className="text-gray-600 text-lg">Choose the best way to reach us</p>
+          <div className="text-center mb-8 sm:mb-12">
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-primary mb-3 sm:mb-4">Contact Methods</h2>
+            <p className="text-sm sm:text-base md:text-lg text-gray-600">Choose the best way to reach us</p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {contactMethods.map((method, index) => (
@@ -182,15 +182,15 @@ const Contact = () => {
       <section 
         ref={(el) => (sectionsRef.current[1] = el)}
         data-index="1"
-        className={`py-16 bg-gray-50 transition-all duration-1000 delay-200 ${
+        className={`py-8 sm:py-12 md:py-16 bg-gray-50 transition-all duration-1000 delay-200 ${
           isVisible[1] ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'
         }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 sm:gap-10 md:gap-12">
             {/* Contact Information */}
             <div>
-              <h2 className="text-3xl md:text-4xl font-bold text-primary mb-6">Let's Start a Conversation</h2>
+              <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-primary mb-4 sm:mb-6">Let's Start a Conversation</h2>
               <p className="text-lg text-gray-700 mb-8 leading-relaxed">
                 Have a question or need help? We're here to assist you. Fill out the form 
                 or reach out to us using the contact information. Our team is ready to help 
@@ -241,7 +241,7 @@ const Contact = () => {
 
             {/* Contact Form */}
             <div className="bg-white rounded-2xl p-8 shadow-xl border border-gray-100">
-              <h2 className="text-2xl font-bold text-gray-800 mb-6">Send us a Message</h2>
+              <h2 className="text-xl sm:text-2xl font-bold text-gray-800 mb-4 sm:mb-6">Send us a Message</h2>
               <form onSubmit={handleSubmit} className="space-y-6">
                 <div>
                   <label htmlFor="name" className="block text-sm font-semibold text-gray-700 mb-2">
@@ -324,13 +324,13 @@ const Contact = () => {
       <section 
         ref={(el) => (sectionsRef.current[2] = el)}
         data-index="2"
-        className={`py-16 transition-all duration-1000 delay-300 ${
+        className={`py-8 sm:py-12 md:py-16 transition-all duration-1000 delay-300 ${
           isVisible[2] ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'
         }`}
       >
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl md:text-4xl font-bold text-primary mb-4">Frequently Asked Questions</h2>
+          <div className="text-center mb-8 sm:mb-12">
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-primary mb-3 sm:mb-4">Frequently Asked Questions</h2>
             <p className="text-gray-600 text-lg">Quick answers to common questions</p>
           </div>
           <div className="space-y-4">
@@ -358,9 +358,9 @@ const Contact = () => {
         }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl md:text-4xl font-bold text-primary mb-4">Our Location</h2>
-            <p className="text-gray-600 text-lg">Visit us at our office</p>
+          <div className="text-center mb-8 sm:mb-12">
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-primary mb-3 sm:mb-4">Our Location</h2>
+            <p className="text-sm sm:text-base md:text-lg text-gray-600">Visit us at our office</p>
           </div>
           <div className="bg-white rounded-2xl shadow-xl overflow-hidden border border-gray-100">
             <div className="h-96 bg-gradient-to-br from-gray-200 to-gray-300 flex items-center justify-center">
