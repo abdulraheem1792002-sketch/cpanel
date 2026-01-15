@@ -22,10 +22,25 @@ const Success = () => {
       
       // Google Ads Conversion Tracking - gtag.js Method
       const conversionLabel = import.meta.env.VITE_GOOGLE_ADS_CONVERSION_LABEL
+      const googleAdsId = 'AW-17875182782'
+      
+      // Console logs for debugging
+      console.log('🔍 Google Ads Conversion Tracking Debug:')
+      console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
+      console.log('📋 Environment Variables Check:')
+      console.log('  - VITE_GOOGLE_ADS_CONVERSION_LABEL:', conversionLabel || '❌ NOT SET')
+      console.log('  - Google Ads ID:', googleAdsId)
+      console.log('  - Session ID:', sessionId)
+      console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
       
       // Check if gtag is loaded and fire conversion
       const checkGtag = () => {
         const isGtagLoaded = typeof window.gtag === 'function'
+        
+        console.log('🔧 Google Tag Status:')
+        console.log('  - gtag function available:', isGtagLoaded ? '✅ Yes' : '❌ No')
+        console.log('  - window.gtag type:', typeof window.gtag)
+        console.log('  - window.dataLayer:', window.dataLayer ? '✅ Exists' : '❌ Missing')
         
         setGtagStatus({
           loaded: isGtagLoaded,
@@ -36,30 +51,48 @@ const Success = () => {
         
         if (conversionLabel && isGtagLoaded) {
           try {
+            const sendToValue = `${googleAdsId}/${conversionLabel}`
+            console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
+            console.log('🚀 Firing Conversion Event:')
+            console.log('  - send_to:', sendToValue)
+            console.log('  - value: 1.0')
+            console.log('  - currency: USD')
+            console.log('  - transaction_id:', sessionId)
+            console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
+            
             // Fire conversion event using gtag (matches Google Ads format)
             window.gtag('event', 'conversion', {
-              'send_to': `AW-17875182782/${conversionLabel}`,
+              'send_to': sendToValue,
               'value': 1.0,
               'currency': 'USD',
               'transaction_id': sessionId || ''
             })
+            
+            console.log('✅ Conversion event fired successfully!')
+            console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
             
             setGtagStatus(prev => ({
               ...prev,
               conversionFired: true
             }))
           } catch (error) {
+            console.error('❌ Error firing conversion:', error)
+            console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
             setGtagStatus(prev => ({
               ...prev,
               error: error.message
             }))
           }
         } else if (conversionLabel && !isGtagLoaded) {
+          console.log('⏳ Google tag not loaded yet, retrying in 1 second...')
           // Retry after 1 second in case script is still loading
           setTimeout(() => {
             if (window.gtag) {
+              console.log('✅ Google tag loaded on retry, firing conversion...')
               checkGtag()
             } else {
+              console.error('❌ Google tag still not loaded after retry')
+              console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
               setGtagStatus(prev => ({
                 ...prev,
                 error: 'Google tag (gtag.js) not loaded'
@@ -67,6 +100,9 @@ const Success = () => {
             }
           }, 1000)
         } else if (!conversionLabel) {
+          console.error('❌ Conversion label not configured!')
+          console.log('  → Please set VITE_GOOGLE_ADS_CONVERSION_LABEL in your .env file or GitHub Secrets')
+          console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
           setGtagStatus(prev => ({
             ...prev,
             error: 'Conversion label not configured'
