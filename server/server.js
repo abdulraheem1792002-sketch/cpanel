@@ -147,6 +147,18 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
 }));
 
+// Add security headers for Google Sign-In compatibility
+// Cross-Origin-Opener-Policy: same-origin-allow-popups allows Google Sign-In popup to communicate
+app.use((req, res, next) => {
+  // Set COOP header to allow Google Sign-In popup communication
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  // Set COEP header (optional, but helps with security)
+  res.setHeader('Cross-Origin-Embedder-Policy', 'unsafe-none');
+  // Ensure CORS headers are properly set
+  res.setHeader('Access-Control-Allow-Credentials', 'true');
+  next();
+});
+
 // Stripe webhook needs raw body, so we handle it before express.json()
 // Important: This must come before express.json() to preserve raw body for signature verification
 app.use('/api/webhook', express.raw({ 

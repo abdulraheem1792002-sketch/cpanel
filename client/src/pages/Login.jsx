@@ -109,7 +109,14 @@ const Login = () => {
           callback: (response) => {
             if (response.credential) {
               handleGoogleLogin(response.credential)
+            } else {
+              console.error('Google Sign-In: No credential received')
+              setError('Google Sign-In failed. Please try again.')
             }
+          },
+          error_callback: (error) => {
+            console.error('Google Sign-In error:', error)
+            setError('Google Sign-In error. Please try again.')
           }
         })
 

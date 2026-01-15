@@ -436,6 +436,15 @@ router.post('/google', async (req, res) => {
       });
     }
 
+    // Check if Google Client ID is configured
+    if (!process.env.GOOGLE_CLIENT_ID) {
+      console.error('Google Client ID not configured in environment variables');
+      return res.status(500).json({
+        success: false,
+        message: 'Google authentication is not properly configured'
+      });
+    }
+
     // Initialize Google OAuth client
     const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
@@ -448,9 +457,15 @@ router.post('/google', async (req, res) => {
       });
     } catch (error) {
       console.error('Google token verification error:', error);
+      console.error('Error details:', {
+        message: error.message,
+        code: error.code,
+        clientId: process.env.GOOGLE_CLIENT_ID ? 'Set' : 'Not set'
+      });
       return res.status(401).json({
         success: false,
-        message: 'Invalid Google token'
+        message: 'Invalid Google token. Please try signing in again.',
+        error: process.env.NODE_ENV === 'development' ? error.message : undefined
       });
     }
 
