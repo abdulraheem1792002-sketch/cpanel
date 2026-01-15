@@ -61,11 +61,13 @@ const Success = () => {
             console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
             
             // Fire conversion event using gtag (matches Google Ads format)
+            // Event snippet for Purchase (2) conversion page
             window.gtag('event', 'conversion', {
               'send_to': sendToValue,
               'value': 1.0,
               'currency': 'USD',
               'transaction_id': sessionId || ''
+              // 'new_customer': true /* calculate dynamically, populate with true/false */
             })
             
             console.log('✅ Conversion event fired successfully!')
