@@ -7,6 +7,12 @@ const Success = () => {
   const sessionId = searchParams.get('session_id')
   const { clearCart } = useCart()
   const [loading, setLoading] = useState(true)
+  const [gtagStatus, setGtagStatus] = useState({
+    loaded: false,
+    conversionLabel: null,
+    conversionFired: false,
+    error: null
+  })
 
   useEffect(() => {
     // Clear cart after successful payment
@@ -14,21 +20,64 @@ const Success = () => {
       clearCart()
       setLoading(false)
       
-      // Google Ads Conversion Tracking - Simple Image Pixel Method
-       const conversionId = import.meta.env.VITE_GOOGLE_ADS_CONVERSION_ID
+      // Google Ads Conversion Tracking - gtag.js Method
       const conversionLabel = import.meta.env.VITE_GOOGLE_ADS_CONVERSION_LABEL
       
-      if (conversionId && conversionLabel) {
-        // Create invisible image pixel to track conversion
-        const img = document.createElement('img')
-        img.src = `https://www.googleadservices.com/pagead/conversion/${conversionId}/?label=${conversionLabel}&guid=ON&script=0`
-        img.width = 1
-        img.height = 1
-        img.style.display = 'none'
-        document.body.appendChild(img)
+      // Check if gtag is loaded and fire conversion
+      const checkGtag = () => {
+        const isGtagLoaded = typeof window.gtag === 'function'
         
-        console.log('✅ Google Ads conversion tracked')
+        setGtagStatus({
+          loaded: isGtagLoaded,
+          conversionLabel: conversionLabel || null,
+          conversionFired: false,
+          error: null
+        })
+        
+        if (conversionLabel && isGtagLoaded) {
+          try {
+            // Fire conversion event using gtag
+            window.gtag('event', 'conversion', {
+              'send_to': `AW-17875182782/${conversionLabel}`,
+              'value': 1.0,
+              'currency': 'USD'
+            })
+            
+            setGtagStatus(prev => ({
+              ...prev,
+              conversionFired: true
+            }))
+          } catch (error) {
+            setGtagStatus(prev => ({
+              ...prev,
+              error: error.message
+            }))
+          }
+        } else if (conversionLabel && !isGtagLoaded) {
+          // Retry after 1 second in case script is still loading
+          setTimeout(() => {
+            if (window.gtag) {
+              checkGtag()
+            } else {
+              setGtagStatus(prev => ({
+                ...prev,
+                error: 'Google tag (gtag.js) not loaded'
+              }))
+            }
+          }, 1000)
+        } else if (!conversionLabel) {
+          setGtagStatus(prev => ({
+            ...prev,
+            error: 'Conversion label not configured'
+          }))
+        }
       }
+      
+      // Check immediately
+      checkGtag()
+      
+      // Also check after a short delay to catch async script loading
+      setTimeout(checkGtag, 500)
     } else {
       setLoading(false)
     }
@@ -73,6 +122,52 @@ const Success = () => {
             </p>
           </div>
         )}
+
+        {/* Google Ads Conversion Tracking Status (Development/Testing) */}
+        {/* {(process.env.NODE_ENV === 'development' || window.location.search.includes('debug=true')) && (
+          <div className={`rounded-lg p-4 mb-6 text-left ${
+            gtagStatus.conversionFired 
+              ? 'bg-green-50 border border-green-200' 
+              : gtagStatus.error 
+              ? 'bg-red-50 border border-red-200' 
+              : 'bg-yellow-50 border border-yellow-200'
+          }`}>
+            <h3 className="font-semibold mb-2 text-sm">
+              🔍 Google Ads Conversion Tracking Status
+            </h3>
+            <div className="text-xs space-y-1">
+              <p>
+                <strong>Google Tag (gtag.js):</strong>{' '}
+                {gtagStatus.loaded ? (
+                  <span className="text-green-600">✅ Loaded</span>
+                ) : (
+                  <span className="text-red-600">❌ Not Loaded</span>
+                )}
+              </p>
+              <p>
+                <strong>Conversion Label:</strong>{' '}
+                {gtagStatus.conversionLabel ? (
+                  <span className="text-green-600">{gtagStatus.conversionLabel}</span>
+                ) : (
+                  <span className="text-red-600">❌ Not Set (Check .env file)</span>
+                )}
+              </p>
+              <p>
+                <strong>Conversion Fired:</strong>{' '}
+                {gtagStatus.conversionFired ? (
+                  <span className="text-green-600">✅ Yes</span>
+                ) : (
+                  <span className="text-yellow-600">⏳ Waiting...</span>
+                )}
+              </p>
+              {gtagStatus.error && (
+                <p className="text-red-600">
+                  <strong>Error:</strong> {gtagStatus.error}
+                </p>
+              )}
+            </div>
+          </div>
+        )} */}
 
         <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6 text-left">
           <h3 className="font-semibold text-blue-900 mb-2">What's Next?</h3>
