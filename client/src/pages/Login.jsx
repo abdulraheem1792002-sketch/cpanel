@@ -92,8 +92,18 @@ const Login = () => {
 
   // Initialize Google Sign-In button
   useEffect(() => {
+    // Clear any existing content first
+    if (googleButtonRef.current) {
+      googleButtonRef.current.innerHTML = ''
+    }
+
     const initializeGoogleSignIn = () => {
       if (window.google && googleButtonRef.current && import.meta.env.VITE_GOOGLE_CLIENT_ID) {
+        // Check if button is already rendered
+        if (googleButtonRef.current.children.length > 0) {
+          return
+        }
+
         window.google.accounts.id.initialize({
           client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
           callback: (response) => {
@@ -106,9 +116,10 @@ const Login = () => {
         window.google.accounts.id.renderButton(googleButtonRef.current, {
           theme: 'outline',
           size: 'large',
-          width: '100%',
+          width: 300,
           text: 'signin_with',
-          locale: 'en'
+          locale: 'en',
+          shape: 'rectangular'
         })
       }
     }
@@ -131,11 +142,8 @@ const Login = () => {
 
     // Cleanup function
     return () => {
-      if (window.google && googleButtonRef.current) {
-        // Google doesn't provide a cleanup method, but we can clear the element
-        if (googleButtonRef.current) {
-          googleButtonRef.current.innerHTML = ''
-        }
+      if (googleButtonRef.current) {
+        googleButtonRef.current.innerHTML = ''
       }
     }
   }, [handleGoogleLogin])
@@ -245,7 +253,7 @@ const Login = () => {
           </div>
         </form>
 
-        <div className="mt-6">
+        <div className="mt-8">
           <div className="relative">
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t border-gray-300" />
@@ -256,9 +264,11 @@ const Login = () => {
           </div>
 
           <div className="mt-6">
-            <div ref={googleButtonRef} className="flex justify-center"></div>
+            <div className="flex justify-center">
+              <div ref={googleButtonRef} className="w-full max-w-[300px]"></div>
+            </div>
             {!import.meta.env.VITE_GOOGLE_CLIENT_ID && (
-              <p className="mt-2 text-xs text-center text-gray-500">
+              <p className="mt-3 text-xs text-center text-gray-500">
                 Google login is not configured. Please set VITE_GOOGLE_CLIENT_ID environment variable.
               </p>
             )}
