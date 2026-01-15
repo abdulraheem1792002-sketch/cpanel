@@ -7,7 +7,7 @@ const products = [
   {
     id: 'admin',
     name: 'cPanel Admin Cloud',
-    price: 0.3,
+    price: 24.99,
     accountLimit: 'Up to 5 Accounts',
     description: 'Created for small to mid-level agencies and businesses, application developers, and web designers only needing a few accounts.',
     availability: 'Available on Cloud/VPS Only',
