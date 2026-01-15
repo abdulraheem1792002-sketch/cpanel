@@ -477,13 +477,31 @@ const handleSubscriptionUpdate = async (stripeSubscription) => {
       stripeSubscriptionId: stripeSubscription.id
     });
 
+    // Debug: Log subscription object structure if dates are missing
+    if (!stripeSubscription.current_period_start || !stripeSubscription.current_period_end) {
+      console.log('⚠️ Subscription object missing period dates:', {
+        id: stripeSubscription.id,
+        status: stripeSubscription.status,
+        hasCurrentPeriodStart: !!stripeSubscription.current_period_start,
+        hasCurrentPeriodEnd: !!stripeSubscription.current_period_end,
+        keys: Object.keys(stripeSubscription)
+      });
+    }
+
     for (const subscription of subscriptions) {
-      subscription.currentPeriodStart = new Date(stripeSubscription.current_period_start * 1000);
-      subscription.currentPeriodEnd = new Date(stripeSubscription.current_period_end * 1000);
+      // Only update dates if they exist and are valid
+      if (stripeSubscription.current_period_start) {
+        subscription.currentPeriodStart = new Date(stripeSubscription.current_period_start * 1000);
+      }
       
-      const nextBillingDate = new Date(stripeSubscription.current_period_end * 1000);
-      nextBillingDate.setDate(nextBillingDate.getDate() - 7);
-      subscription.nextBillingDate = nextBillingDate;
+      if (stripeSubscription.current_period_end) {
+        subscription.currentPeriodEnd = new Date(stripeSubscription.current_period_end * 1000);
+        
+        // Calculate next billing date (7 days before period end)
+        const nextBillingDate = new Date(stripeSubscription.current_period_end * 1000);
+        nextBillingDate.setDate(nextBillingDate.getDate() - 7);
+        subscription.nextBillingDate = nextBillingDate;
+      }
 
       if (stripeSubscription.status === 'active') {
         subscription.status = 'active';
@@ -550,13 +568,19 @@ const handleInvoicePaymentSucceeded = async (invoice) => {
       }
 
       // Use Stripe's actual billing period dates (more accurate than recalculating)
-      subscription.currentPeriodStart = new Date(stripeSubscription.current_period_start * 1000);
-      subscription.currentPeriodEnd = new Date(stripeSubscription.current_period_end * 1000);
+      // Only update dates if they exist and are valid
+      if (stripeSubscription.current_period_start) {
+        subscription.currentPeriodStart = new Date(stripeSubscription.current_period_start * 1000);
+      }
       
-      // Calculate next billing date (7 days before period ends)
-      const nextBillingDate = new Date(stripeSubscription.current_period_end * 1000);
-      nextBillingDate.setDate(nextBillingDate.getDate() - 7);
-      subscription.nextBillingDate = nextBillingDate;
+      if (stripeSubscription.current_period_end) {
+        subscription.currentPeriodEnd = new Date(stripeSubscription.current_period_end * 1000);
+        
+        // Calculate next billing date (7 days before period ends)
+        const nextBillingDate = new Date(stripeSubscription.current_period_end * 1000);
+        nextBillingDate.setDate(nextBillingDate.getDate() - 7);
+        subscription.nextBillingDate = nextBillingDate;
+      }
       
       // Reset reminder flags for new billing period
       subscription.reminder7DaysSent = false;
