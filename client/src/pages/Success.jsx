@@ -36,11 +36,12 @@ const Success = () => {
         
         if (conversionLabel && isGtagLoaded) {
           try {
-            // Fire conversion event using gtag
+            // Fire conversion event using gtag (matches Google Ads format)
             window.gtag('event', 'conversion', {
               'send_to': `AW-17875182782/${conversionLabel}`,
               'value': 1.0,
-              'currency': 'USD'
+              'currency': 'USD',
+              'transaction_id': sessionId || ''
             })
             
             setGtagStatus(prev => ({
