@@ -22,8 +22,8 @@ const products = [
         'Self-guided Migration'
       ],
       excluded: [
-        'Custom branding',
-        'Additional account'
+        // 'Custom branding',
+        // 'Additional account'
       ]
     }
   },
@@ -45,8 +45,8 @@ const products = [
         'Self-guided Migration'
       ],
       excluded: [
-        'Custom branding',
-        'Additional account'
+        // 'Custom branding',
+        // 'Additional account'
       ]
     }
   }
