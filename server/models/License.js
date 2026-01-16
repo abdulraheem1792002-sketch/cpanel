@@ -14,7 +14,21 @@ const licenseSchema = new mongoose.Schema({
   orderId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Order',
-    required: true
+    required: false,
+    default: null
+  },
+  isAdminRegistered: {
+    type: Boolean,
+    default: false
+  },
+  registeredBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null
+  },
+  adminNotes: {
+    type: String,
+    default: null
   },
   status: {
     type: String,

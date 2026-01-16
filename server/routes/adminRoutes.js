@@ -5,7 +5,7 @@ import User from '../models/User.js';
 import Order from '../models/Order.js';
 import License from '../models/License.js';
 import Subscription from '../models/Subscription.js';
-import { expireLicense, reactivateLicenseInManage2 } from '../services/cpanelService.js';
+import { expireLicense, reactivateLicenseInManage2, generateLicense } from '../services/cpanelService.js';
 
 const router = express.Router();
 
@@ -624,6 +624,337 @@ router.delete('/users/:id', async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Error deleting user',
+      error: error.message
+    });
+  }
+});
+
+// ============================================
+// INTERNAL ADMIN LICENSE MANAGEMENT
+// ============================================
+
+// GET /api/admin/internal-licenses - Get all admin-registered licenses
+router.get('/internal-licenses', async (req, res) => {
+  try {
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 20;
+    const status = req.query.status;
+    const skip = (page - 1) * limit;
+
+    const query = { isAdminRegistered: true };
+    if (status) {
+      query.status = status;
+    }
+
+    const [licenses, total] = await Promise.all([
+      License.find(query)
+        .populate('registeredBy', 'name email')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit),
+      License.countDocuments(query)
+    ]);
+
+    res.json({
+      success: true,
+      licenses: licenses.map(l => {
+        const licenseObj = l.toObject();
+        return { ...licenseObj, id: licenseObj._id };
+      }),
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit)
+      }
+    });
+  } catch (error) {
+    console.error('Admin internal licenses error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching admin licenses',
+      error: error.message
+    });
+  }
+});
+
+// POST /api/admin/internal-licenses/register - Register a new license (admin only, no payment)
+router.post('/internal-licenses/register', async (req, res) => {
+  try {
+    const { product, ipAddress, userEmail, adminNotes } = req.body;
+    const adminId = req.user._id; // Admin user ID from auth middleware
+
+    // Validation
+    if (!product || !['admin', 'pro'].includes(product)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Valid product is required (admin or pro)'
+      });
+    }
+
+    if (!ipAddress || !ipAddress.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'IP address is required'
+      });
+    }
+
+    // Validate IP address format
+    const ipRegex = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
+    if (!ipRegex.test(ipAddress.trim())) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid IP address format. Must be a valid IPv4 address.'
+      });
+    }
+
+    // Validate user email if provided
+    let targetUser = null;
+    if (userEmail) {
+      targetUser = await User.findOne({ email: userEmail.toLowerCase().trim() });
+      if (!targetUser) {
+        return res.status(404).json({
+          success: false,
+          message: 'User not found with the provided email'
+        });
+      }
+    }
+
+    // Create a tracking order record for admin licenses (for reporting)
+    const adminOrder = await Order.create({
+      userEmail: userEmail || req.user.email,
+      product,
+      amount: 0, // No payment for admin licenses
+      paymentStatus: 'completed', // Mark as completed since it's admin-registered
+      ipAddress: ipAddress.trim(),
+      stripeSessionId: null,
+      stripePaymentIntentId: null
+    });
+
+    // Generate license using the cPanel service
+    // Pass the order ID as ObjectId string - generateLicense will use it but we'll replace the license record
+    let licenseResult;
+    try {
+      licenseResult = await generateLicense(product, adminOrder._id.toString(), ipAddress.trim());
+    } catch (error) {
+      // Clean up the order if license generation failed
+      await Order.findByIdAndDelete(adminOrder._id);
+      console.error('License generation error:', error);
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to generate license',
+        error: error.message || 'Unknown error during license generation'
+      });
+    }
+
+    if (!licenseResult || !licenseResult.success) {
+      // Clean up the order if license generation failed
+      await Order.findByIdAndDelete(adminOrder._id);
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to generate license',
+        error: licenseResult?.error || 'Unknown error'
+      });
+    }
+
+    // Delete the license created by generateLicense (if it exists) so we can create our own with admin tracking
+    if (licenseResult.license && licenseResult.license._id) {
+      try {
+        await License.findByIdAndDelete(licenseResult.license._id);
+      } catch (deleteError) {
+        // If deletion fails, try to find and delete by licenseKey instead
+        console.warn('Failed to delete license by ID, trying by licenseKey:', deleteError.message);
+        await License.findOneAndDelete({ licenseKey: licenseResult.licenseKey });
+      }
+    }
+
+    // Create license record with admin tracking
+    let license;
+    try {
+      license = await License.create({
+        licenseKey: licenseResult.licenseKey,
+        product,
+        orderId: adminOrder._id, // Link to the admin order for tracking (ObjectId)
+        status: 'active',
+        ipAddress: ipAddress.trim(),
+        isAdminRegistered: true,
+        registeredBy: adminId,
+        adminNotes: adminNotes || null
+      });
+    } catch (createError) {
+      // If creation fails (e.g., duplicate key), try to update existing license
+      if (createError.code === 11000) { // Duplicate key error
+        console.warn('License key already exists, updating existing license');
+        license = await License.findOneAndUpdate(
+          { licenseKey: licenseResult.licenseKey },
+          {
+            product,
+            orderId: adminOrder._id,
+            status: 'active',
+            ipAddress: ipAddress.trim(),
+            isAdminRegistered: true,
+            registeredBy: adminId,
+            adminNotes: adminNotes || null
+          },
+          { new: true }
+        );
+      } else {
+        // Clean up the order if license creation failed
+        await Order.findByIdAndDelete(adminOrder._id);
+        throw createError;
+      }
+    }
+
+    // Update the order with the license key
+    adminOrder.licenseKey = licenseResult.licenseKey;
+    await adminOrder.save();
+
+    // Populate the license with admin info
+    const populatedLicense = await License.findById(license._id)
+      .populate('registeredBy', 'name email');
+
+    console.log(`✅ Admin license registered: ${licenseResult.licenseKey} by admin ${req.user.email} for IP ${ipAddress.trim()}`);
+
+    res.json({
+      success: true,
+      message: 'License registered successfully',
+      license: {
+        ...populatedLicense.toObject(),
+        id: populatedLicense._id
+      },
+      orderId: adminOrder._id
+    });
+  } catch (error) {
+    console.error('Admin register license error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error registering license',
+      error: error.message
+    });
+  }
+});
+
+// DELETE /api/admin/internal-licenses/:id/cancel - Cancel an admin-registered license
+router.delete('/internal-licenses/:id/cancel', async (req, res) => {
+  try {
+    const licenseId = req.params.id;
+    const adminId = req.user._id;
+
+    // Find the license
+    const license = await License.findById(licenseId);
+    if (!license) {
+      return res.status(404).json({
+        success: false,
+        message: 'License not found'
+      });
+    }
+
+    // Verify it's an admin-registered license
+    if (!license.isAdminRegistered) {
+      return res.status(400).json({
+        success: false,
+        message: 'This license was not registered by an admin. Use the regular license cancellation process.'
+      });
+    }
+
+    // Update license status to expired
+    license.status = 'expired';
+    await license.save();
+
+    // Optionally expire the license in cPanel Manage2 portal
+    if (license.licenseKey && license.ipAddress) {
+      try {
+        const expireResult = await expireLicense(license.licenseKey, license.ipAddress);
+        if (expireResult.success) {
+          console.log(`✅ License ${license.licenseKey} expired in Manage2`);
+        } else {
+          console.warn(`⚠️  Failed to expire license in Manage2: ${expireResult.error}`);
+        }
+      } catch (error) {
+        console.error('❌ Error expiring license in Manage2:', error);
+        // Continue even if Manage2 expiration fails
+      }
+    }
+
+    console.log(`✅ Admin license cancelled: ${license.licenseKey} by admin ${req.user.email}`);
+
+    res.json({
+      success: true,
+      message: 'License cancelled successfully',
+      license: {
+        ...license.toObject(),
+        id: license._id
+      }
+    });
+  } catch (error) {
+    console.error('Admin cancel license error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error cancelling license',
+      error: error.message
+    });
+  }
+});
+
+// GET /api/admin/internal-licenses/stats - Get statistics for admin-registered licenses
+router.get('/internal-licenses/stats', async (req, res) => {
+  try {
+    const [
+      totalAdminLicenses,
+      activeAdminLicenses,
+      expiredAdminLicenses,
+      suspendedAdminLicenses
+    ] = await Promise.all([
+      License.countDocuments({ isAdminRegistered: true }),
+      License.countDocuments({ isAdminRegistered: true, status: 'active' }),
+      License.countDocuments({ isAdminRegistered: true, status: 'expired' }),
+      License.countDocuments({ isAdminRegistered: true, status: 'suspended' })
+    ]);
+
+    // Get licenses by admin
+    const licensesByAdmin = await License.aggregate([
+      { $match: { isAdminRegistered: true } },
+      { $group: {
+          _id: '$registeredBy',
+          count: { $sum: 1 },
+          active: {
+            $sum: { $cond: [{ $eq: ['$status', 'active'] }, 1, 0] }
+          }
+        }
+      },
+      { $lookup: {
+          from: 'users',
+          localField: '_id',
+          foreignField: '_id',
+          as: 'admin'
+        }
+      },
+      { $unwind: { path: '$admin', preserveNullAndEmptyArrays: true } },
+      { $project: {
+          adminName: '$admin.name',
+          adminEmail: '$admin.email',
+          count: 1,
+          active: 1
+        }
+      },
+      { $sort: { count: -1 } }
+    ]);
+
+    res.json({
+      success: true,
+      stats: {
+        total: totalAdminLicenses,
+        active: activeAdminLicenses,
+        expired: expiredAdminLicenses,
+        suspended: suspendedAdminLicenses,
+        byAdmin: licensesByAdmin
+      }
+    });
+  } catch (error) {
+    console.error('Admin internal licenses stats error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching statistics',
       error: error.message
     });
   }

@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { XMLParser } from 'fast-xml-parser';
 import License from '../models/License.js';
-
+import mongoose from 'mongoose';
 /**
  * Register/Authenticate with cPanel Partner API to get an API key
  * Uses XMLregisterAuth.cgi endpoint with Basic Auth (username/password)
@@ -390,11 +390,29 @@ const generateMockLicense = async (product, orderId, ipAddress) => {
   const randomString = Math.random().toString(36).substring(2, 15).toUpperCase();
   const licenseKey = `CPANEL-${product.toUpperCase()}-${randomString}-${Date.now().toString().slice(-6)}`;
 
+  // Convert orderId to ObjectId if it's a string and valid, otherwise set to null
+  let orderIdObj = null;
+  if (orderId) {
+    try {
+      // Try to convert string to ObjectId if it's a valid ObjectId string
+      const mongoose = await import('mongoose');
+      if (mongoose.default.Types.ObjectId.isValid(orderId)) {
+        orderIdObj = new mongoose.default.Types.ObjectId(orderId);
+      } else {
+        // If it's not a valid ObjectId format, set to null
+        orderIdObj = null;
+      }
+    } catch (error) {
+      // If conversion fails, set to null
+      orderIdObj = null;
+    }
+  }
+
   // Save mock license to database with IP address
   const license = await License.create({
     licenseKey,
     product,
-    orderId,
+    orderId: orderIdObj,
     status: 'active',
     ipAddress: ipAddress.trim() // Always use the provided IP address
   });

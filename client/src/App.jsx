@@ -28,6 +28,7 @@ import AdminUsers from './pages/admin/AdminUsers'
 import AdminOrders from './pages/admin/AdminOrders'
 import AdminLicenses from './pages/admin/AdminLicenses'
 import AdminSubscriptions from './pages/admin/AdminSubscriptions'
+import AdminInternalLicenses from './pages/admin/AdminInternalLicenses'
 
 const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || 'pk_test_your_publishable_key')
 
@@ -102,6 +103,14 @@ function App() {
                     element={
                       <AdminProtectedRoute>
                         <AdminSubscriptions />
+                      </AdminProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/admin/internal-licenses"
+                    element={
+                      <AdminProtectedRoute>
+                        <AdminInternalLicenses />
                       </AdminProtectedRoute>
                     }
                   />
