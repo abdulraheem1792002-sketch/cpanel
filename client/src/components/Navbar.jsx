@@ -48,7 +48,7 @@ const Navbar = () => {
             >
               Home
             </Link>
-            <Link
+            {/* <Link
               to="/about"
               className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
                 isActive('/about') 
@@ -57,8 +57,8 @@ const Navbar = () => {
               }`}
             >
               About
-            </Link>
-            <Link
+            </Link> */}
+            {/* <Link
               to="/blog"
               className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
                 isActive('/blog') 
@@ -67,7 +67,7 @@ const Navbar = () => {
               }`}
             >
               Blog
-            </Link>
+            </Link> */}
             <Link
               to="/pricing"
               className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
