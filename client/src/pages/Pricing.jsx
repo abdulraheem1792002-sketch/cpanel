@@ -66,7 +66,7 @@ const Pricing = () => {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5 lg:gap-4 xl:gap-5 max-w-7xl mx-auto">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5 lg:gap-4 xl:gap-5 max-w-7xl mx-auto" style={{ overflow: 'visible' }}>
         {products.map((product) => (
           <ProductCard key={product.id} product={product} />
         ))}
@@ -77,7 +77,7 @@ const Pricing = () => {
           All plans include instant delivery and 24/7 support
         </p>
         <p className="text-xs sm:text-sm text-gray-500">
-          * Custom branding and additional accounts are not included in these plans
+          Custom branding and additional accounts are not included in these plans
         </p>
       </div>
     </div>
