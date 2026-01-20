@@ -9,7 +9,7 @@ const licenseSchema = new mongoose.Schema({
   product: {
     type: String,
     required: true,
-    enum: ['admin', 'pro']
+    enum: ['admin', 'pro', 'plus', 'premier']
   },
   orderId: {
     type: mongoose.Schema.Types.ObjectId,

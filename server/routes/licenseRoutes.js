@@ -16,7 +16,7 @@ router.post('/test', async (req, res) => {
     if (!product) {
       return res.status(400).json({
         success: false,
-        message: 'Product is required (e.g., "admin" or "pro")'
+        message: 'Product is required (e.g., "admin", "pro", "plus", or "premier")'
       });
     }
 
@@ -28,10 +28,11 @@ router.post('/test', async (req, res) => {
     }
 
     // Validate product type
-    if (product !== 'admin' && product !== 'pro') {
+    const validProducts = ['admin', 'pro', 'plus', 'premier'];
+    if (!validProducts.includes(product)) {
       return res.status(400).json({
         success: false,
-        message: 'Product must be either "admin" or "pro"'
+        message: `Product must be one of: ${validProducts.join(', ')}`
       });
     }
 

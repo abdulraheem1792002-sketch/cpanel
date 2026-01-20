@@ -1,5 +1,6 @@
 import { TransactionalEmailsApi, SendSmtpEmail } from '@getbrevo/brevo';
 import crypto from 'crypto';
+import { getProductName } from '../utils/productUtils.js';
 
 /**
  * Get frontend URL for email links
@@ -299,7 +300,7 @@ export const sendLicenseEmail = async (userEmail, licenseKey, product, amount, i
     userEmail,
     [{
       productId: product,
-      productName: product === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud',
+      productName: getProductName(product),
       licenseKey: licenseKey,
       ipAddress: ipAddress,
       price: amount
@@ -317,7 +318,7 @@ export const sendLicenseEmail = async (userEmail, licenseKey, product, amount, i
  * @param {string} paymentMethod - 'automatic' or 'manual'
  */
 export const sendRenewalReminderEmail = async (userEmail, product, nextBillingDate, amount, paymentMethod) => {
-  const productName = product === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud';
+  const productName = getProductName(product);
   const daysUntilRenewal = Math.ceil((nextBillingDate - new Date()) / (1000 * 60 * 60 * 24));
   const fromEmail = process.env.EMAIL_FROM || 'info@cpanelforless.com';
 
@@ -421,7 +422,7 @@ export const sendRenewalReminderEmail = async (userEmail, product, nextBillingDa
  * @param {string} paymentMethod - 'automatic' or 'manual'
  */
 export const sendRenewalWarningEmail = async (userEmail, product, nextBillingDate, amount, paymentMethod) => {
-  const productName = product === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud';
+  const productName = getProductName(product);
   const fromEmail = process.env.EMAIL_FROM || 'info@cpanelforless.com';
 
   const htmlContent = `
@@ -523,7 +524,7 @@ export const sendRenewalWarningEmail = async (userEmail, product, nextBillingDat
  * @param {string} paymentMethod - 'automatic' or 'manual'
  */
 export const sendCancellationWarningEmail = async (userEmail, product, nextBillingDate, amount, paymentMethod) => {
-  const productName = product === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud';
+  const productName = getProductName(product);
   const fromEmail = process.env.EMAIL_FROM || 'info@cpanelforless.com';
 
   const htmlContent = `

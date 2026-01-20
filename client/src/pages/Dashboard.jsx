@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useAuth } from '../context/AuthContext'
 import api from '../config/api'
+import { getProductName } from '../utils/productUtils'
 
 // Modal Component
 const Modal = ({ isOpen, onClose, title, children, type = 'info' }) => {
@@ -443,7 +444,7 @@ const Dashboard = () => {
                             <tr key={subId}>
                               <td className="px-6 py-4 whitespace-nowrap">
                                 <div className="text-sm font-medium text-gray-900">
-                                  {sub.product === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud'}
+                                  {getProductName(sub.product)}
                                 </div>
                                 {sub.licenseKey && (
                                   <div className="text-xs text-gray-500 font-mono truncate max-w-[150px]" title={sub.licenseKey}>
@@ -532,7 +533,7 @@ const Dashboard = () => {
                           <div className="flex justify-between items-start">
                             <div className="flex-1">
                               <h3 className="font-semibold text-lg">
-                                {sub.product === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud'} Subscription
+                                {sub.product === 'admin' ? 'cPanel Admin Cloud' : sub.product === 'pro' ? 'cPanel Pro Cloud' : sub.product === 'plus' ? 'cPanel Plus Cloud' : 'cPanel Premier Cloud'} Subscription
                               </h3>
                               <div className="mt-2 space-y-1">
                                 <p className="text-sm">
@@ -676,7 +677,7 @@ const Dashboard = () => {
                         <div className="flex justify-between items-start">
                           <div className="flex-1">
                             <h3 className="font-semibold text-lg">
-                              {order.product === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud'}
+                              {getProductName(order.product)}
                             </h3>
                             <div className="mt-2 space-y-1">
                               <p className="text-sm">

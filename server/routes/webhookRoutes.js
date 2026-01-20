@@ -5,6 +5,7 @@ import Subscription from '../models/Subscription.js';
 import License from '../models/License.js';
 import { generateLicense } from '../services/cpanelService.js';
 import { sendMultipleLicensesEmail } from '../services/emailService.js';
+import { getProductName } from '../utils/productUtils.js';
 
 const router = express.Router();
 
@@ -223,7 +224,7 @@ const handleSubscriptionCheckout = async (session) => {
           if (subscription.licenseKey) {
             generatedLicenses.push({
               productId: subscription.product,
-              productName: subscription.product === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud',
+              productName: getProductName(subscription.product),
               licenseKey: subscription.licenseKey,
               ipAddress: subscription.ipAddress,
               price: subscription.amount || 0
@@ -297,7 +298,7 @@ const handleSubscriptionCheckout = async (session) => {
 
       licenseDetails = orders.map(order => ({
         productId: order.product,
-        productName: order.product === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud',
+        productName: getProductName(order.product),
         price: order.amount,
         ipAddress: order.ipAddress
       }));
@@ -366,7 +367,7 @@ const handleSubscriptionCheckout = async (session) => {
 
         generatedLicenses.push({
           productId: productId,
-          productName: productId === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud',
+          productName: getProductName(productId),
           licenseKey: licenseResult.licenseKey,
           ipAddress: ipAddress,
           price: license.price || 0
@@ -472,24 +473,46 @@ const handleSubscriptionCheckout = async (session) => {
 // Handle subscription update
 const handleSubscriptionUpdate = async (stripeSubscription) => {
   try {
+    const stripe = getStripe();
+    if (!stripe) {
+      console.error('❌ Stripe not configured, cannot process subscription update');
+      return;
+    }
+
+    // If period dates are missing, fetch the full subscription object from Stripe
+    if (!stripeSubscription.current_period_start || !stripeSubscription.current_period_end) {
+      console.log('⚠️ Subscription object missing period dates, fetching full subscription from Stripe:', {
+        id: stripeSubscription.id,
+        status: stripeSubscription.status,
+        hasCurrentPeriodStart: !!stripeSubscription.current_period_start,
+        hasCurrentPeriodEnd: !!stripeSubscription.current_period_end
+      });
+      
+      try {
+        // Retrieve the full subscription object from Stripe to get accurate billing dates
+        const fullSubscription = await stripe.subscriptions.retrieve(stripeSubscription.id);
+        console.log('✅ Retrieved full subscription from Stripe with period dates');
+        
+        // Use the full subscription object instead
+        stripeSubscription = fullSubscription;
+      } catch (retrieveError) {
+        console.error('❌ Failed to retrieve subscription from Stripe:', retrieveError.message);
+        // Continue with the original subscription object - dates might be set later
+      }
+    }
+
     // Find all subscriptions with this stripe subscription ID
     const subscriptions = await Subscription.find({
       stripeSubscriptionId: stripeSubscription.id
     });
 
-    // Debug: Log subscription object structure if dates are missing
-    if (!stripeSubscription.current_period_start || !stripeSubscription.current_period_end) {
-      console.log('⚠️ Subscription object missing period dates:', {
-        id: stripeSubscription.id,
-        status: stripeSubscription.status,
-        hasCurrentPeriodStart: !!stripeSubscription.current_period_start,
-        hasCurrentPeriodEnd: !!stripeSubscription.current_period_end,
-        keys: Object.keys(stripeSubscription)
-      });
+    if (subscriptions.length === 0) {
+      console.log(`⚠️  No subscriptions found for Stripe subscription: ${stripeSubscription.id}`);
+      return;
     }
 
     for (const subscription of subscriptions) {
-      // Only update dates if they exist and are valid
+      // Update dates if they exist and are valid
       if (stripeSubscription.current_period_start) {
         subscription.currentPeriodStart = new Date(stripeSubscription.current_period_start * 1000);
       }

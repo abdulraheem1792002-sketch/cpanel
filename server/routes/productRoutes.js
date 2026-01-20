@@ -53,6 +53,56 @@ const products = [
         // 'Additional account'
       ]
     }
+  },
+  {
+    id: 'plus',
+    name: 'cPanel Plus Cloud',
+    price: 49.99,
+    originalPrice: 71.99,
+    discountPercent: 30,
+    accountLimit: 'Up to 50 Accounts',
+    description: 'Perfect for large hosting providers and enterprises. Advanced features and scalability for managing extensive hosting operations.',
+    availability: 'Available on Cloud/VPS Only',
+    features: {
+      included: [
+        'Unlimited websites',
+        'WP Toolkit',
+        'Website Builder',
+        'Website Monitoring',
+        'Email accounts',
+        'SSL certificates',
+        'Self-guided Migration'
+      ],
+      excluded: [
+        // 'Custom branding',
+        // 'Additional account'
+      ]
+    }
+  },
+  {
+    id: 'premier',
+    name: 'cPanel Premier Cloud',
+    price: 58.99,
+    originalPrice: 85.99,
+    discountPercent: 30,
+    accountLimit: 'Up to 100 Accounts',
+    description: 'Created for data centers, enterprise level businesses, and larger web hosts.',
+    availability: 'Available on Cloud/VPS& Metal/Dedicated ',
+    features: {
+      included: [
+        'Unlimited websites',
+        'WP Toolkit',
+        'Website Builder',
+        'Website Monitoring',
+        'Email accounts',
+        'SSL certificates',
+        'Self-guided Migration'
+      ],
+      excluded: [
+        // 'Custom branding',
+        // 'Additional account'
+      ]
+    }
   }
 ];
 

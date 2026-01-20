@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import api from '../../config/api'
+import { getProductName } from '../../utils/productUtils'
 
 const AdminInternalLicenses = () => {
   const [licenses, setLicenses] = useState([])
@@ -478,7 +479,7 @@ const AdminInternalLicenses = () => {
                   <span className="font-semibold">License Key:</span> {cancelLicenseInfo.licenseKey}
                 </p>
                 <p className="text-sm text-gray-600 mt-1">
-                  <span className="font-semibold">Product:</span> {cancelLicenseInfo.product === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud'}
+                  <span className="font-semibold">Product:</span> {getProductName(cancelLicenseInfo.product)}
                 </p>
                 <p className="text-sm text-gray-600 mt-1">
                   <span className="font-semibold">IP Address:</span> {cancelLicenseInfo.ipAddress}

@@ -154,15 +154,19 @@ export const generateLicense = async (product, orderId, ipAddress) => {
     // Based on your account:
     // - "admin" = packageid 21159
     // - "pro" = packageid 21163 (cPanel Pro Cloud)
+    // - "plus" = packageid (configure via CPANEL_PACKAGE_ID_PLUS)
+    // - "premier" = packageid (configure via CPANEL_PACKAGE_ID_PREMIER)
     // You can override these via environment variables if needed
     const packageIdMap = {
       'admin': process.env.CPANEL_PACKAGE_ID_ADMIN || '21159', // Admin package ID
-      'pro': process.env.CPANEL_PACKAGE_ID_PRO || '21163' // cPanel Pro Cloud
+      'pro': process.env.CPANEL_PACKAGE_ID_PRO || '21163', // cPanel Pro Cloud
+      'plus': process.env.CPANEL_PACKAGE_ID_PLUS || '22081', // cPanel Plus Cloud
+      'premier': process.env.CPANEL_PACKAGE_ID_PREMIER || '21167' // cPanel Premier Cloud
     };
     
     const packageId = packageIdMap[product.toLowerCase()];
     if (!packageId) {
-      throw new Error(`Invalid product type: ${product}. Must be 'admin' or 'pro'`);
+      throw new Error(`Invalid product type: ${product}. Must be 'admin', 'pro', 'plus', or 'premier'. Package ID not configured for ${product}.`);
     }
     
     // Build query parameters according to official cPanel API specification

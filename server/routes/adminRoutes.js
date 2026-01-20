@@ -685,10 +685,10 @@ router.post('/internal-licenses/register', async (req, res) => {
     const adminId = req.user._id; // Admin user ID from auth middleware
 
     // Validation
-    if (!product || !['admin', 'pro'].includes(product)) {
+    if (!product || !['admin', 'pro', 'plus', 'premier'].includes(product)) {
       return res.status(400).json({
         success: false,
-        message: 'Valid product is required (admin or pro)'
+        message: 'Valid product is required (admin, pro, plus, or premier)'
       });
     }
 

@@ -11,7 +11,7 @@ const subscriptionSchema = new mongoose.Schema({
   product: {
     type: String,
     required: true,
-    enum: ['admin', 'pro']
+    enum: ['admin', 'pro', 'plus', 'premier']
   },
   amount: {
     type: Number,

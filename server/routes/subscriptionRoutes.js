@@ -6,6 +6,7 @@ import License from '../models/License.js';
 import User from '../models/User.js';
 import { generateLicense, expireLicense, reactivateLicenseInManage2 } from '../services/cpanelService.js';
 import { sendLicenseEmail, sendRenewalReminderEmail, sendRenewalWarningEmail, sendCancellationWarningEmail } from '../services/emailService.js';
+import { getProductName } from '../utils/productUtils.js';
 
 const router = express.Router();
 
@@ -618,7 +619,7 @@ router.get('/invoice/:subscriptionId/download', async (req, res) => {
     doc.y += 10;
 
     // Line item
-    const productName = subscription.product === 'admin' ? 'cPanel Admin Cloud' : 'cPanel Pro Cloud';
+    const productName = getProductName(subscription.product);
     const periodStart = new Date(subscription.currentPeriodStart).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
     const periodEnd = new Date(subscription.currentPeriodEnd).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
     
