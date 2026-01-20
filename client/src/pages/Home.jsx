@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import bannerImage from '../assets/images/bg-home.webp'
 import { blogPosts } from './Blog'
+import SEO from '../components/SEO'
 
 const Home = () => {
   const [currentSlide, setCurrentSlide] = useState(0)
@@ -61,8 +62,27 @@ const Home = () => {
     setCurrentSlide(index)
   }
 
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "cPanelForLess",
+    "url": "https://www.cpanelforless.com",
+    "description": "Your trusted source for cPanel licenses. Get the best deals on Admin and Pro licenses with instant delivery and 24/7 support.",
+    "potentialAction": {
+      "@type": "SearchAction",
+      "target": "https://www.cpanelforless.com/search?q={search_term_string}",
+      "query-input": "required name=search_term_string"
+    }
+  }
+
   return (
     <div>
+      <SEO 
+        title="cPanelForLess - Best cPanel License Deals | 30% OFF Limited Time"
+        description="Get the best cPanel license deals with 30% OFF! Instant delivery, 24/7 support. Choose from Admin, Pro, Plus, and Premier Cloud licenses. Trusted by 1000+ customers worldwide."
+        keywords="cPanel license, cPanel Admin, cPanel Pro, cPanel Cloud, hosting control panel, cheap cPanel license, cPanel license sale, web hosting, cPanelForLess"
+        structuredData={structuredData}
+      />
       {/* Hero Section */}
       <section 
         className="relative text-white py-12 sm:py-16 md:py-20 bg-cover bg-center bg-no-repeat"

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import SEO from '../components/SEO'
 
 const Contact = () => {
   const [formData, setFormData] = useState({
@@ -133,6 +134,11 @@ const Contact = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white">
+      <SEO 
+        title="Contact Us - cPanelForLess | Get in Touch"
+        description="Contact cPanelForLess for support, questions, or inquiries about cPanel licenses. We're here to help 24/7. Email: info@cpanelforless.com"
+        keywords="contact cPanelForLess, cPanel support, cPanel license help, customer service"
+      />
       {/* Hero Section */}
       <section className="relative py-12 sm:py-16 md:py-20 bg-gradient-to-r from-primary to-orange-600 text-white overflow-hidden">
         <div className="absolute inset-0 opacity-10">

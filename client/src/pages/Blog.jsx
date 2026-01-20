@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import blog1Image from '../assets/images/blog1.webp'
 import serverOptimizationImage from '../assets/images/cpanel server optimisation.webp'
 import migrationImage from '../assets/images/cpanel migration.webp'
-import bannerImage from '../assets/images/banner home.png'
+import bannerImage from '../assets/images/bg-home.webp'
 
 export const blogPosts = [
   {

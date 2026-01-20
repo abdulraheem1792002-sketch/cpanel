@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import aboutBanner from '../assets/images/image6.webp'
+import SEO from '../components/SEO'
 
 const About = () => {
   const [isVisible, setIsVisible] = useState({})
@@ -33,6 +34,11 @@ const About = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white">
+      <SEO 
+        title="About Us - cPanelForLess | Your Trusted cPanel License Provider"
+        description="Learn about cPanelForLess - your trusted source for cPanel licenses. We provide instant delivery, 24/7 support, and the best deals on Admin and Pro licenses."
+        keywords="about cPanelForLess, cPanel license provider, hosting solutions, cPanel company"
+      />
       {/* Hero Section */}
       <section 
         className="relative text-white py-12 sm:py-16 md:py-20 overflow-hidden bg-cover bg-center bg-no-repeat"
