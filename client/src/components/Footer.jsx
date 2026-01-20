@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import logo from '../assets/images/cpanellogo.png'
+import logo from '../assets/images/image1.jpg'
 
 const Footer = () => {
   return (
@@ -11,7 +11,7 @@ const Footer = () => {
               <img 
                 src={logo} 
                 alt="Cpanelforless" 
-                className="h-10 w-auto object-contain radius"
+                className="h-10 w-auto object-contain rounded-lg"
               />
             </Link>
             <p className="text-gray-400">

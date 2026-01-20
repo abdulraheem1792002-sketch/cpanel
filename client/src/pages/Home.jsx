@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import bannerImage from '../assets/images/bg-home.png'
+import bannerImage from '../assets/images/bg-home.webp'
 import { blogPosts } from './Blog'
 
 const Home = () => {

@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import blog1Image from '../assets/images/blog1.png'
-import serverOptimizationImage from '../assets/images/cpanel server optimisation.png'
-import migrationImage from '../assets/images/cpanel migration.png'
+import blog1Image from '../assets/images/blog1.webp'
+import serverOptimizationImage from '../assets/images/cpanel server optimisation.webp'
+import migrationImage from '../assets/images/cpanel migration.webp'
 import bannerImage from '../assets/images/banner home.png'
 
 export const blogPosts = [

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import aboutBanner from '../assets/images/about-us-banner.png'
+import aboutBanner from '../assets/images/image6.webp'
 
 const About = () => {
   const [isVisible, setIsVisible] = useState({})
