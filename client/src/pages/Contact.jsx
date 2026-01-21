@@ -58,6 +58,32 @@ const Contact = () => {
     setIsSubmitting(false)
   }
 
+  const openTidioChat = () => {
+    // Wait for Tidio to load and then open the chat
+    const checkTidio = () => {
+      if (window.tidioChatApi) {
+        window.tidioChatApi.open()
+      } else if (window.tidio) {
+        window.tidio.chat.open()
+      } else {
+        // Fallback: try to click the Tidio widget button
+        const tidioButton = document.querySelector('[data-tidio-chat]') || 
+                           document.querySelector('.tidio-chat-button') ||
+                           document.querySelector('#tidio-chat-button')
+        if (tidioButton) {
+          tidioButton.click()
+        } else {
+          // If all else fails, wait a bit and try again
+          setTimeout(checkTidio, 500)
+        }
+      }
+    }
+    
+    // Check immediately and also after a short delay to ensure Tidio is loaded
+    checkTidio()
+    setTimeout(checkTidio, 100)
+  }
+
   const contactMethods = [
     {
       icon: (
@@ -73,13 +99,14 @@ const Contact = () => {
     {
       icon: (
         <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
         </svg>
       ),
-      title: 'Call Us',
-      content: '+1905275-4888',
-      link: 'tel:+1 (905) 275-4888',
-      color: 'from-green-500 to-emerald-600'
+      title: 'Chat',
+      content: 'Chat with us 24/7',
+      link: '#',
+      color: 'from-green-500 to-emerald-600',
+      isChat: true
     },
     {
       icon: (
@@ -167,19 +194,39 @@ const Contact = () => {
             <p className="text-sm sm:text-base md:text-lg text-gray-600">Choose the best way to reach us</p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {contactMethods.map((method, index) => (
-              <a
-                key={index}
-                href={method.link}
-                className="group bg-white rounded-2xl p-6 shadow-lg hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-2 border border-gray-100"
-              >
-                <div className={`w-16 h-16 bg-gradient-to-br ${method.color} rounded-xl flex items-center justify-center text-white mb-4 transform group-hover:rotate-6 group-hover:scale-110 transition-all duration-300`}>
-                  {method.icon}
-                </div>
-                <h3 className="text-xl font-bold mb-2 text-gray-800 group-hover:text-primary transition-colors">{method.title}</h3>
-                <p className="text-gray-600">{method.content}</p>
-              </a>
-            ))}
+            {contactMethods.map((method, index) => {
+              const CardContent = () => (
+                <>
+                  <div className={`w-16 h-16 bg-gradient-to-br ${method.color} rounded-xl flex items-center justify-center text-white mb-4 transform group-hover:rotate-6 group-hover:scale-110 transition-all duration-300`}>
+                    {method.icon}
+                  </div>
+                  <h3 className="text-xl font-bold mb-2 text-gray-800 group-hover:text-primary transition-colors">{method.title}</h3>
+                  <p className="text-gray-600">{method.content}</p>
+                </>
+              )
+
+              if (method.isChat) {
+                return (
+                  <button
+                    key={index}
+                    onClick={openTidioChat}
+                    className="group bg-white rounded-2xl p-6 shadow-lg hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-2 border border-gray-100 text-left w-full cursor-pointer"
+                  >
+                    <CardContent />
+                  </button>
+                )
+              }
+
+              return (
+                <a
+                  key={index}
+                  href={method.link}
+                  className="group bg-white rounded-2xl p-6 shadow-lg hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-2 border border-gray-100"
+                >
+                  <CardContent />
+                </a>
+              )
+            })}
           </div>
         </div>
       </section>
@@ -397,12 +444,6 @@ const Contact = () => {
               className="inline-block bg-white text-primary px-8 py-3 rounded-lg font-semibold hover:bg-gray-100 transition-colors"
             >
               Email Support
-            </a>
-            <a
-              href="tel:+1905275-4888"
-              className="inline-block bg-transparent border-2 border-white text-white px-8 py-3 rounded-lg font-semibold hover:bg-white hover:text-primary transition-colors"
-            >
-              Call Now
             </a>
           </div>
         </div>

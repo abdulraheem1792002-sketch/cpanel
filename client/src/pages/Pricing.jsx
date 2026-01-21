@@ -76,9 +76,9 @@ const Pricing = () => {
         <p className="text-sm sm:text-base text-gray-600 mb-3 sm:mb-4">
           All plans include instant delivery and 24/7 support
         </p>
-        <p className="text-xs sm:text-sm text-gray-500">
+        {/* <p className="text-xs sm:text-sm text-gray-500">
           Custom branding and additional accounts are not included in these plans
-        </p>
+        </p> */}
       </div>
     </div>
   )
