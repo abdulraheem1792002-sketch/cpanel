@@ -49,6 +49,12 @@ const Footer = () => {
               <li>
                 <Link to="/pricing" className="hover:text-primary transition-colors">cPanel Pro Cloud</Link>
               </li>
+              <li>
+                <Link to="/pricing" className="hover:text-primary transition-colors">cPanel Plus Cloud</Link>
+              </li>
+              <li>
+                <Link to="/pricing" className="hover:text-primary transition-colors">cPanel Premier Cloud</Link>
+              </li>
             </ul>
           </div>
           

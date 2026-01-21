@@ -390,6 +390,8 @@ const AdminInternalLicenses = () => {
                 >
                   <option value="admin">cPanel Admin Cloud</option>
                   <option value="pro">cPanel Pro Cloud</option>
+                  <option value="plus">cPanel Plus Cloud</option>
+                  <option value="premier">cPanel Premier Cloud</option>
                 </select>
               </div>
 

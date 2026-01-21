@@ -453,47 +453,68 @@ const Home = () => {
                 question: 'Do you offer technical support?',
                 answer: 'Yes! We provide 24/7 technical support to help you with any questions or issues related to your cPanel license.',
               },
-            ].map((faq, index) => (
-              <div
-                key={index}
-                className="bg-white rounded-xl shadow-md border-2 border-gray-200 overflow-hidden transition-all duration-300"
-              >
-                <button
-                  onClick={() => setOpenFaq(openFaq === index ? null : index)}
-                  className="w-full px-4 sm:px-6 py-4 sm:py-5 text-left flex items-center justify-between focus:outline-none focus:ring-2 focus:ring-primary focus:ring-inset transition-colors hover:bg-gray-50 rounded-t-xl"
-                  aria-expanded={openFaq === index}
-                  aria-controls={`faq-answer-${index}`}
-                >
-                  <h3 className="text-base sm:text-lg font-bold text-gray-800 pr-4 flex-1">
-                    {faq.question}
-                  </h3>
-                  <div className="flex-shrink-0">
-                    <svg
-                      className={`w-5 h-5 sm:w-6 sm:h-6 text-primary transition-transform duration-300 ${
-                        openFaq === index ? 'rotate-180' : '' 
-                      }`}
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                    </svg>
-                  </div>
-                </button>
+            ].map((faq, index) => {
+              const isOpen = openFaq === index
+              return (
                 <div
-                  id={`faq-answer-${index}`}
-                  className={`overflow-hidden transition-all duration-300 ease-in-out ${
-                    openFaq === index ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'
+                  key={index}
+                  className={`relative overflow-hidden rounded-2xl bg-white shadow-sm transition-all duration-300 border border-transparent hover:shadow-lg hover:-translate-y-0.5 ${
+                    isOpen ? 'shadow-lg ring-1 ring-primary/20 bg-gradient-to-br from-white to-orange-50/40' : ''
                   }`}
                 >
-                  <div className="px-4 sm:px-6 pb-4 sm:pb-5 pt-0 rounded-b-xl">
-                    <p className="text-sm sm:text-base text-gray-600 leading-relaxed">
-                      {faq.answer}
-                    </p>
+                  <span
+                    className={`absolute left-0 top-0 h-full w-1 rounded-full transition-all duration-300 ${
+                      isOpen ? 'bg-primary' : 'bg-gray-200'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <button
+                    onClick={() => setOpenFaq(isOpen ? null : index)}
+                    className="w-full px-4 sm:px-6 py-4 sm:py-5 text-left flex items-start gap-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 transition-colors"
+                    aria-expanded={isOpen}
+                    aria-controls={`faq-answer-${index}`}
+                  >
+                    <div className="flex-1">
+                      <h3 className="text-base sm:text-lg font-semibold text-gray-900">
+                        {faq.question}
+                      </h3>
+                      <p
+                        className={`mt-2 text-sm sm:text-base text-gray-600 leading-relaxed transition-all duration-300 ${
+                          isOpen ? 'opacity-100' : 'opacity-80'
+                        }`}
+                      >
+                        {isOpen ? faq.answer : ''}
+                      </p>
+                    </div>
+                    <div className="flex-shrink-0 mt-1">
+                      <svg
+                        className={`w-5 h-5 sm:w-6 sm:h-6 text-primary transition-transform duration-300 ${
+                          isOpen ? 'rotate-180' : ''
+                        }`}
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                      >
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                      </svg>
+                    </div>
+                  </button>
+                  <div
+                    id={`faq-answer-${index}`}
+                    className={`overflow-hidden transition-all duration-300 ease-in-out ${
+                      isOpen ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'
+                    }`}
+                  >
+                    <div className="px-4 sm:px-6 pb-5 pt-0 border-t border-orange-100/60">
+                      <p className="text-sm sm:text-base text-gray-700 leading-relaxed">
+                        {faq.answer}
+                      </p>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </div>
       </section>

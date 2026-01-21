@@ -32,7 +32,7 @@ const Navbar = () => {
                 alt="Cpanelforless" 
                 className="h-8 sm:h-10 w-auto object-contain"
               />
-               <span className="text-xl sm:text-2xl font-bold text-primary ml-3">Cpanelforless</span>
+               <span className="text-xl sm:text-2xl font-bold text-primary ml-3">Cpanel For Less</span>
             </Link>
           </div>
           
