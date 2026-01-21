@@ -101,13 +101,76 @@ router.post('/cancel/:subscriptionId', async (req, res) => {
       });
     }
 
+    // Check if there are other active subscriptions sharing the same Stripe subscription ID
+    // This prevents cancelling all subscriptions when multiple licenses share one Stripe subscription
+    let shouldCancelStripeSubscription = false;
+    let shouldRemoveStripeItem = false;
+    let stripeSubscriptionItemId = null;
+    
+    if (subscription.stripeSubscriptionId) {
+      const otherActiveSubscriptions = await Subscription.find({
+        stripeSubscriptionId: subscription.stripeSubscriptionId,
+        _id: { $ne: subscription._id },
+        status: { $in: ['active', 'past_due'] },
+        canceledAt: null
+      });
+
+      // Only cancel the entire Stripe subscription if this is the last active subscription
+      shouldCancelStripeSubscription = otherActiveSubscriptions.length === 0;
+      // If there are other active subscriptions, we need to remove just this item
+      shouldRemoveStripeItem = otherActiveSubscriptions.length > 0;
+      
+      console.log(`📋 Cancelling subscription ${subscription._id}. Other active subscriptions with same Stripe ID: ${otherActiveSubscriptions.length}`);
+    }
+
     const stripe = getStripe();
+    
+    // Handle Stripe subscription updates
     if (stripe && subscription.stripeSubscriptionId) {
-      // Cancel at period end for automatic payments
-      if (subscription.paymentMethod === 'automatic') {
-        await stripe.subscriptions.update(subscription.stripeSubscriptionId, {
-          cancel_at_period_end: true
-        });
+      if (shouldRemoveStripeItem) {
+        // Remove this specific subscription item from Stripe subscription
+        try {
+          // Retrieve the subscription to get its items
+          const stripeSubscription = await stripe.subscriptions.retrieve(subscription.stripeSubscriptionId);
+          
+          // Find the subscription item that matches this subscription
+          // Match by IP address in metadata or by amount/product
+          const matchingItem = stripeSubscription.items.data.find(item => {
+            // Try to match by IP address in product metadata
+            if (item.price.product && typeof item.price.product === 'object') {
+              const productMetadata = item.price.product.metadata || {};
+              if (productMetadata.ip_address === subscription.ipAddress) {
+                return true;
+              }
+            }
+            // Fallback: match by amount (convert to cents)
+            const itemAmount = item.price.unit_amount / 100;
+            return Math.abs(itemAmount - subscription.amount) < 0.01;
+          });
+          
+          if (matchingItem) {
+            // Remove this subscription item
+            await stripe.subscriptionItems.del(matchingItem.id);
+            console.log(`✅ Removed subscription item ${matchingItem.id} from Stripe subscription ${subscription.stripeSubscriptionId}`);
+            stripeSubscriptionItemId = matchingItem.id;
+          } else {
+            console.warn(`⚠️  Could not find matching subscription item for subscription ${subscription._id}. IP: ${subscription.ipAddress}, Amount: ${subscription.amount}`);
+          }
+        } catch (stripeError) {
+          console.error('❌ Error removing subscription item from Stripe:', stripeError);
+          // Continue with cancellation even if Stripe update fails
+        }
+      } else if (shouldCancelStripeSubscription && subscription.paymentMethod === 'automatic') {
+        // Cancel the entire subscription at period end (last active subscription)
+        try {
+          await stripe.subscriptions.update(subscription.stripeSubscriptionId, {
+            cancel_at_period_end: true
+          });
+          console.log(`✅ Updated Stripe subscription ${subscription.stripeSubscriptionId} to cancel at period end`);
+        } catch (stripeError) {
+          console.error('❌ Error updating Stripe subscription:', stripeError);
+          // Continue with cancellation even if Stripe update fails
+        }
       }
     }
 
@@ -150,7 +213,9 @@ router.post('/cancel/:subscriptionId', async (req, res) => {
 
     const message = manage2Expired 
       ? 'Subscription cancelled. License has been expired in Manage2 portal.'
-      : 'Subscription will be canceled at the end of the current period. Note: License expiration in Manage2 failed - please check manually.';
+      : shouldCancelStripeSubscription
+        ? 'Subscription will be canceled at the end of the current period. Note: License expiration in Manage2 failed - please check manually.'
+        : 'Subscription cancelled. Your other subscriptions will continue to renew automatically.';
 
     res.json({
       success: true,

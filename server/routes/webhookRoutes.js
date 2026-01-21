@@ -512,6 +512,16 @@ const handleSubscriptionUpdate = async (stripeSubscription) => {
     }
 
     for (const subscription of subscriptions) {
+      // Don't update subscriptions that are already cancelled in our database
+      // unless the Stripe subscription itself is cancelled
+      // This prevents overwriting individual cancellations when multiple subscriptions share one Stripe subscription
+      const isAlreadyCancelled = subscription.status === 'canceled' || subscription.status === 'expired' || subscription.canceledAt;
+      
+      if (isAlreadyCancelled && stripeSubscription.status !== 'canceled') {
+        console.log(`ℹ️  Skipping update for subscription ${subscription._id} - already cancelled in database`);
+        continue;
+      }
+      
       // Update dates if they exist and are valid
       if (stripeSubscription.current_period_start) {
         subscription.currentPeriodStart = new Date(stripeSubscription.current_period_start * 1000);
@@ -647,11 +657,18 @@ const handleInvoicePaymentFailed = async (invoice) => {
 // Handle subscription deletion
 const handleSubscriptionDeleted = async (stripeSubscription) => {
   try {
+    // Find all subscriptions with this Stripe subscription ID
     const subscriptions = await Subscription.find({
       stripeSubscriptionId: stripeSubscription.id
     });
 
-    for (const subscription of subscriptions) {
+    // Only cancel subscriptions that are not already cancelled/expired
+    // This prevents re-cancelling subscriptions that were individually cancelled
+    const activeSubscriptions = subscriptions.filter(sub => 
+      sub.status === 'active' || sub.status === 'past_due'
+    );
+
+    for (const subscription of activeSubscriptions) {
       subscription.status = 'expired';
       subscription.canceledAt = new Date();
 
@@ -667,7 +684,10 @@ const handleSubscriptionDeleted = async (stripeSubscription) => {
       await subscription.save();
     }
 
-    console.log(`❌ ${subscriptions.length} subscription(s) cancelled`);
+    console.log(`❌ ${activeSubscriptions.length} active subscription(s) cancelled from Stripe subscription ${stripeSubscription.id}`);
+    if (subscriptions.length > activeSubscriptions.length) {
+      console.log(`ℹ️  ${subscriptions.length - activeSubscriptions.length} subscription(s) were already cancelled`);
+    }
   } catch (error) {
     console.error('Error handling subscription deletion:', error);
   }
