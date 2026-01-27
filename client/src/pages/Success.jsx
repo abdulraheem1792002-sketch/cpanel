@@ -28,15 +28,17 @@ const Success = () => {
         return
       }
 
-      // Try to fetch transaction amount (public endpoint, no auth required)
-      try {
-        const response = await api.get(`/api/checkout/session/${sessionId}/amount`)
-        if (response.data.success) {
-          setTransactionAmount(response.data.totalAmount)
+      // Only try to fetch if user is authenticated
+      if (isAuthenticated) {
+        try {
+          const response = await api.get(`/api/dashboard/orders/session/${sessionId}`)
+          if (response.data.success) {
+            setTransactionAmount(response.data.totalAmount)
+          }
+        } catch (error) {
+          // Silently fail - we'll use fallback value
+          // 401 is expected if user isn't authenticated yet
         }
-      } catch (error) {
-        // Silently fail - we'll use fallback value
-        // This can happen if orders haven't been created yet
       }
       setLoading(false)
     }
