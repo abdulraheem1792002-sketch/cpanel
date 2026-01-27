@@ -35,6 +35,12 @@ jobs:
         with:
           name: node-app
           path: server
+          exclude-pattern: |
+            **/node_modules/**
+            **/.git/**
+            **/.env
+            **/*.log
+            **/.DS_Store
   deploy:
     runs-on: ubuntu-latest
     needs: build
