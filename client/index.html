@@ -48,13 +48,18 @@
     <meta name="google-site-verification" content="IavzFcuFgV1rbWgwcPUy7HYPXXvqVUBPATUP-8x_lOg" />
     <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
     <title>cPanelForLess - cPanel License Sales</title>
-    <!-- Google tag (gtag.js) -->
+    <!-- Google tag (gtag.js) - Google Ads Conversion Tracking -->
+    <!-- This tag must be in the <head> section for Google Ads to detect it -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=AW-17875182782"></script>
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
-      gtag('config', 'AW-17875182782');
+      gtag('config', 'AW-17875182782', {
+        'send_page_view': true,
+        'page_path': window.location.pathname,
+        'page_location': window.location.href
+      });
     </script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="//code.tidio.co/vhpbexkju2o2yzhbstye4j6cmshqlncr.js" async></script>
