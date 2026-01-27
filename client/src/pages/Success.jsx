@@ -1,12 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useCart } from '../context/CartContext'
+import { useAuth } from '../context/AuthContext'
+import api from '../config/api'
 
 const Success = () => {
   const [searchParams] = useSearchParams()
   const sessionId = searchParams.get('session_id')
   const { clearCart } = useCart()
+  const { isAuthenticated } = useAuth()
   const [loading, setLoading] = useState(true)
+  const [transactionAmount, setTransactionAmount] = useState(null)
+  const conversionFiredRef = useRef(false) // Prevent duplicate conversions
+  const cartClearedRef = useRef(false) // Prevent clearing cart multiple times
   const [gtagStatus, setGtagStatus] = useState({
     loaded: false,
     conversionLabel: null,
@@ -14,113 +20,114 @@ const Success = () => {
     error: null
   })
 
+  // Fetch transaction amount from backend (optional - will use fallback if fails)
   useEffect(() => {
-    // Clear cart after successful payment
-    if (sessionId) {
-      clearCart()
-      setLoading(false)
-      
-      // Google Ads Conversion Tracking - gtag.js Method
-      const conversionLabel = import.meta.env.VITE_GOOGLE_ADS_CONVERSION_LABEL
-      const googleAdsId = 'AW-17875182782'
-      
-      // Console logs for debugging
-      console.log('🔍 Google Ads Conversion Tracking Debug:')
-      console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
-      console.log('📋 Environment Variables Check:')
-      console.log('  - VITE_GOOGLE_ADS_CONVERSION_LABEL:', conversionLabel || '❌ NOT SET')
-      console.log('  - Google Ads ID:', googleAdsId)
-      console.log('  - Session ID:', sessionId)
-      console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
-      
-      // Check if gtag is loaded and fire conversion
-      const checkGtag = () => {
-        const isGtagLoaded = typeof window.gtag === 'function'
-        
-        console.log('🔧 Google Tag Status:')
-        console.log('  - gtag function available:', isGtagLoaded ? '✅ Yes' : '❌ No')
-        console.log('  - window.gtag type:', typeof window.gtag)
-        console.log('  - window.dataLayer:', window.dataLayer ? '✅ Exists' : '❌ Missing')
-        
-        setGtagStatus({
-          loaded: isGtagLoaded,
-          conversionLabel: conversionLabel || null,
-          conversionFired: false,
-          error: null
-        })
-        
-        if (conversionLabel && isGtagLoaded) {
-          try {
-            const sendToValue = `${googleAdsId}/${conversionLabel}`
-            console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
-            console.log('🚀 Firing Conversion Event:')
-            console.log('  - send_to:', sendToValue)
-            console.log('  - value: 1.0')
-            console.log('  - currency: USD')
-            console.log('  - transaction_id:', sessionId)
-            console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
-            
-            // Fire conversion event using gtag (matches Google Ads format)
-            // Event snippet for Purchase (2) conversion page
-            window.gtag('event', 'conversion', {
-              'send_to': sendToValue,
-              'value': 1.0,
-              'currency': 'USD',
-              'transaction_id': sessionId || ''
-              // 'new_customer': true /* calculate dynamically, populate with true/false */
-            })
-            
-            console.log('✅ Conversion event fired successfully!')
-            console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
-            
-            setGtagStatus(prev => ({
-              ...prev,
-              conversionFired: true
-            }))
-          } catch (error) {
-            console.error('❌ Error firing conversion:', error)
-            console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
-            setGtagStatus(prev => ({
-              ...prev,
-              error: error.message
-            }))
-          }
-        } else if (conversionLabel && !isGtagLoaded) {
-          console.log('⏳ Google tag not loaded yet, retrying in 1 second...')
-          // Retry after 1 second in case script is still loading
-          setTimeout(() => {
-            if (window.gtag) {
-              console.log('✅ Google tag loaded on retry, firing conversion...')
-              checkGtag()
-            } else {
-              console.error('❌ Google tag still not loaded after retry')
-              console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
-              setGtagStatus(prev => ({
-                ...prev,
-                error: 'Google tag (gtag.js) not loaded'
-              }))
-            }
-          }, 1000)
-        } else if (!conversionLabel) {
-          console.error('❌ Conversion label not configured!')
-          console.log('  → Please set VITE_GOOGLE_ADS_CONVERSION_LABEL in your .env file or GitHub Secrets')
-          console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
-          setGtagStatus(prev => ({
-            ...prev,
-            error: 'Conversion label not configured'
-          }))
-        }
+    const fetchTransactionAmount = async () => {
+      if (!sessionId) {
+        setLoading(false)
+        return
       }
-      
-      // Check immediately
-      checkGtag()
-      
-      // Also check after a short delay to catch async script loading
-      setTimeout(checkGtag, 500)
-    } else {
+
+      // Try to fetch transaction amount (public endpoint, no auth required)
+      try {
+        const response = await api.get(`/api/checkout/session/${sessionId}/amount`)
+        if (response.data.success) {
+          setTransactionAmount(response.data.totalAmount)
+        }
+      } catch (error) {
+        // Silently fail - we'll use fallback value
+        // This can happen if orders haven't been created yet
+      }
       setLoading(false)
     }
-  }, [sessionId, clearCart])
+
+    fetchTransactionAmount()
+  }, [sessionId, isAuthenticated])
+
+  // Clear cart once and fire conversion
+  useEffect(() => {
+    if (!sessionId) {
+      setLoading(false)
+      return
+    }
+
+    // Clear cart only once
+    if (!cartClearedRef.current) {
+      clearCart()
+      cartClearedRef.current = true
+    }
+
+    // Fire conversion tracking
+    const fireConversion = (value) => {
+      if (conversionFiredRef.current) return // Already fired
+
+      const conversionLabel = import.meta.env.VITE_GOOGLE_ADS_CONVERSION_LABEL
+      const googleAdsId = 'AW-17875182782'
+
+      if (!conversionLabel) {
+        if (process.env.NODE_ENV === 'development') {
+          console.warn('⚠️ Google Ads conversion label not configured')
+        }
+        return
+      }
+
+      const isGtagLoaded = typeof window.gtag === 'function'
+      
+      if (!isGtagLoaded) {
+        // Retry after a short delay
+        setTimeout(() => fireConversion(value), 500)
+        return
+      }
+
+      try {
+        const sendToValue = `${googleAdsId}/${conversionLabel}`
+        
+        if (process.env.NODE_ENV === 'development') {
+          console.log('🚀 Firing Google Ads Conversion:', {
+            send_to: sendToValue,
+            value: value,
+            currency: 'USD',
+            transaction_id: sessionId
+          })
+        }
+
+        window.gtag('event', 'conversion', {
+          'send_to': sendToValue,
+          'value': value,
+          'currency': 'USD', // Matches Stripe checkout currency
+          'transaction_id': sessionId || ''
+        })
+
+        conversionFiredRef.current = true
+        setGtagStatus(prev => ({
+          ...prev,
+          loaded: true,
+          conversionLabel: conversionLabel,
+          conversionFired: true
+        }))
+      } catch (error) {
+        console.error('❌ Error firing conversion:', error)
+        setGtagStatus(prev => ({
+          ...prev,
+          error: error.message
+        }))
+      }
+    }
+
+    // Fire conversion with actual amount if available, otherwise wait a bit then use fallback
+    if (transactionAmount !== null) {
+      // We have the actual amount - fire immediately
+      fireConversion(transactionAmount)
+    } else {
+      // Wait a bit for amount to load, then fire with fallback
+      const timeout = setTimeout(() => {
+        if (!conversionFiredRef.current) {
+          fireConversion(1.0)
+        }
+      }, 2000)
+      return () => clearTimeout(timeout)
+    }
+  }, [sessionId, transactionAmount]) // Removed clearCart from dependencies to prevent infinite loop
 
   if (loading) {
     return (

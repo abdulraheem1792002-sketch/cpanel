@@ -266,4 +266,50 @@ router.post('/create-checkout-session', async (req, res) => {
   }
 });
 
+// GET /api/checkout/session/:sessionId/amount
+// Get order total by Stripe session ID (public endpoint for conversion tracking)
+// This doesn't require authentication because the session ID itself is a form of verification
+router.get('/checkout/session/:sessionId/amount', async (req, res) => {
+  try {
+    const { sessionId } = req.params;
+
+    if (!sessionId) {
+      return res.status(400).json({
+        success: false,
+        message: 'Session ID is required'
+      });
+    }
+
+    // Find all orders for this session ID
+    // Note: We don't filter by user email here since this is a public endpoint
+    // The session ID itself provides security (only someone with the session ID can access it)
+    const orders = await Order.find({
+      stripeSessionId: sessionId
+    });
+
+    if (orders.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'No orders found for this session'
+      });
+    }
+
+    // Calculate total amount
+    const totalAmount = orders.reduce((sum, order) => sum + (order.amount || 0), 0);
+
+    res.json({
+      success: true,
+      totalAmount,
+      orderCount: orders.length
+    });
+  } catch (error) {
+    console.error('Get order amount by session error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error retrieving order amount',
+      error: error.message
+    });
+  }
+});
+
 export default router;

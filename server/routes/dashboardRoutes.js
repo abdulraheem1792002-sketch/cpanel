@@ -160,6 +160,50 @@ router.get('/orders', async (req, res) => {
   }
 });
 
+// GET /api/dashboard/orders/session/:sessionId
+// Get order total by Stripe session ID (for conversion tracking)
+router.get('/orders/session/:sessionId', async (req, res) => {
+  try {
+    const { sessionId } = req.params;
+    const userEmail = req.user.email.toLowerCase().trim();
+
+    // Find all orders for this session ID and user
+    const orders = await Order.find({
+      stripeSessionId: sessionId,
+      userEmail: { $regex: new RegExp(`^${userEmail}$`, 'i') }
+    });
+
+    if (orders.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'No orders found for this session'
+      });
+    }
+
+    // Calculate total amount
+    const totalAmount = orders.reduce((sum, order) => sum + (order.amount || 0), 0);
+
+    res.json({
+      success: true,
+      totalAmount,
+      orderCount: orders.length,
+      orders: orders.map(order => ({
+        id: order._id,
+        product: order.product,
+        amount: order.amount,
+        paymentStatus: order.paymentStatus
+      }))
+    });
+  } catch (error) {
+    console.error('Get order by session error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error retrieving order total',
+      error: error.message
+    });
+  }
+});
+
 // GET /api/dashboard/stats
 // Get dashboard statistics
 router.get('/stats', async (req, res) => {
