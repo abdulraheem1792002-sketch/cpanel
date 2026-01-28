@@ -67,8 +67,10 @@ const Success = () => {
       const googleAdsId = 'AW-17875182782'
 
       if (!conversionLabel) {
-        if (process.env.NODE_ENV === 'development') {
+        const isDebugMode = window.location.search.includes('debug=true')
+        if (process.env.NODE_ENV === 'development' || isDebugMode) {
           console.warn('⚠️ Google Ads conversion label not configured')
+          console.warn('⚠️ Set VITE_GOOGLE_ADS_CONVERSION_LABEL in your .env file')
         }
         return
       }
@@ -83,8 +85,9 @@ const Success = () => {
 
       try {
         const sendToValue = `${googleAdsId}/${conversionLabel}`
+        const isDebugMode = window.location.search.includes('debug=true')
         
-        if (process.env.NODE_ENV === 'development') {
+        if (process.env.NODE_ENV === 'development' || isDebugMode) {
           console.log('🚀 Firing Google Ads Conversion:', {
             send_to: sendToValue,
             value: value,
@@ -172,7 +175,7 @@ const Success = () => {
         )}
 
         {/* Google Ads Conversion Tracking Status (Development/Testing) */}
-        {/* {(process.env.NODE_ENV === 'development' || window.location.search.includes('debug=true')) && (
+        {(process.env.NODE_ENV === 'development' || window.location.search.includes('debug=true')) && (
           <div className={`rounded-lg p-4 mb-6 text-left ${
             gtagStatus.conversionFired 
               ? 'bg-green-50 border border-green-200' 
@@ -215,7 +218,7 @@ const Success = () => {
               )}
             </div>
           </div>
-        )} */}
+        )}
 
         <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6 text-left">
           <h3 className="font-semibold text-blue-900 mb-2">What's Next?</h3>
