@@ -28,23 +28,26 @@ const Success = () => {
         return
       }
 
-      // Only try to fetch if user is authenticated
-      if (isAuthenticated) {
-        try {
-          const response = await api.get(`/api/dashboard/orders/session/${sessionId}`)
-          if (response.data.success) {
-            setTransactionAmount(response.data.totalAmount)
-          }
-        } catch (error) {
-          // Silently fail - we'll use fallback value
-          // 401 is expected if user isn't authenticated yet
+      // Use public endpoint that doesn't require authentication
+      // This works even if user isn't authenticated yet after Stripe redirect
+      try {
+        const response = await api.get(`/api/checkout/session/${sessionId}/amount`)
+        if (response.data.success) {
+          setTransactionAmount(response.data.totalAmount)
         }
+      } catch (error) {
+        // Silently fail - we'll use fallback value
+        // This endpoint should work without auth, but if it fails, we use fallback
+        if (process.env.NODE_ENV === 'development' || window.location.search.includes('debug=true')) {
+          console.warn('⚠️ Could not fetch transaction amount:', error.response?.status || error.message)
+        }
+      } finally {
+        setLoading(false)
       }
-      setLoading(false)
     }
 
     fetchTransactionAmount()
-  }, [sessionId, isAuthenticated])
+  }, [sessionId])
 
   // Clear cart once and fire conversion
   useEffect(() => {

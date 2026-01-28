@@ -30,5 +30,20 @@ const api = axios.create({
   },
 })
 
+// Add request interceptor to include auth token automatically
+api.interceptors.request.use(
+  (config) => {
+    // Get token from localStorage
+    const token = localStorage.getItem('token')
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`
+    }
+    return config
+  },
+  (error) => {
+    return Promise.reject(error)
+  }
+)
+
 export default api
 
